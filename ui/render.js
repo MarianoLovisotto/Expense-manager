@@ -1,3 +1,5 @@
+import { addKnownExpense } from "../data/knownExpenses.js";
+
 export function renderExpenses(list, container, onDelete) {
     container.innerHTML = "";
 
@@ -17,13 +19,41 @@ export function renderExpenses(list, container, onDelete) {
     });
 }
 
-export function renderAddForm(container, onSubmit, onCancel) {
+export function renderAddForm(container, categories, knownExpenses, onSubmit, onCancel) {
     container.innerHTML = "";
 
-    
+    const categorySelect = document.createElement("select");
+
+    categorySelect.style.display = "none";
+
+    categories.forEach(category => { 
+
+        const option = document.createElement("option");
+
+        option.value = category;
+
+        option.textContent = category;
+
+        categorySelect.appendChild(option)
+    })
 
     const inputType = document.createElement("input")
     inputType.placeholder = "Tipo"
+
+    inputType.addEventListener("input", () =>{
+
+        const normalized = inputType.value.trim().toLowerCase();
+
+        const exists = knownExpenses[normalized];
+
+        categorySelect.style.display = exists
+        ?
+        "none"
+        :
+        "block"
+
+
+    })
 
     const inputAmount = document.createElement("input")
     inputAmount.type = "number"
@@ -39,19 +69,27 @@ export function renderAddForm(container, onSubmit, onCancel) {
         const type = inputType.value;
         const amount = inputAmount.value;
 
+        const normalized = inputType.value.trim().toLowerCase();
+        const exists = knownExpenses[normalized];
+
         if(!type || !amount) return;
 
         const normalizedType = type.trim().toLowerCase();
 
         onSubmit({ type:normalizedType, amount});
 
+        if(!exists) {
+    
+            addKnownExpense(normalizedType, categorySelect.value);
+        }
         
     });
+
 
     btnCancel.addEventListener("click", () => {
         onCancel()
     })
 
     
-    container.append(inputType, inputAmount, btnConfirm, btnCancel)
+    container.append(inputType, inputAmount, categorySelect, btnConfirm, btnCancel)
 }

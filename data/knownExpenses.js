@@ -7,12 +7,12 @@ JSON.parse(savedKnownExpenses):
 
 export function saveKnownExpenses() {
 
-    localeStorage.setItem("knownExpenses", JSON.stringify(knownExpenses));
+    localStorage.setItem("knownExpenses", JSON.stringify(knownExpenses));
 }
 
 export function addKnownExpense(name, category){
 
-    knownExenses[name] = {
+    knownExpenses[name] = {
         category
     };
 

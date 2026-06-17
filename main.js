@@ -4,7 +4,8 @@ import { getExpensesPerDate, addExpense, removeExpense, getTotalPerDate, getTota
 import { renderSummary, renderSummaryNavigation, renderSummaryView, renderWeeklySummary, renderHistorySummary, renderComparisonSummary, renderYearlySummary } from "./ui/renderSummary.js";
 import { renderCharts } from "./ui/charts.js";
 import { renderMonthYearPicker } from "./ui/monthYearPicker.js";
-
+import { categories } from "./data/categories.js";
+import { knownExpenses } from "./data/knownExpenses.js";
 
 let currentSection = "home";
 let currentSummaryView = "weekly";
@@ -263,6 +264,10 @@ function renderAddButton() {
 function renderForm() {
     renderAddForm(
         actionsEl,
+
+        categories,
+        
+        knownExpenses,
 
         ({type, amount}) => {
             addExpense({
