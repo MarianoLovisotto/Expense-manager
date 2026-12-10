@@ -1,0 +1,18 @@
+# Dependencias
+node_modules/
+
+# Builds
+dist/
+coverage/
+
+# Variables de entorno (solo se commitea .env.example)
+.env
+.env.*
+!.env.example
+
+# Vercel
+.vercel/
+
+# Logs y sistema
+*.log
+.DS_Store
