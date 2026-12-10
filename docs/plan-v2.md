@@ -1,0 +1,322 @@
+# Expense Manager v2 — Plan de migración
+
+> Documento de contexto y decisiones de arquitectura para la v2.
+> Última actualización: 10/12/2026.
+
+## 1. Contexto
+
+Expense Manager es mi proyecto personal más ambicioso. La v1 es una app frontend en **HTML, CSS y JavaScript vanilla**, con persistencia en **localStorage**.
+
+El objetivo de la v2 es convertirla en una **app full stack real** para mostrar en mi portfolio. Se mantiene la idea y la organización por responsabilidades de la v1, pero con un stack moderno, base de datos relacional, autenticación y deploy público gratuito.
+
+Restricción clave: **todo el hosting tiene que ser gratuito y permanente** (por eso no Railway, ni Render Postgres, que vence a los 30 días).
+
+## 2. Estado actual (v1)
+
+### Estructura
+
+```
+data/
+  categories.js       # array fijo: food, transport, services, entertainment, others
+  expenses.js         # lee "expenses" de localStorage
+  knownExpenses.js    # diccionario nombre → { category }, en localStorage
+logic/
+  expensesService.js  # toda la lógica de negocio y cálculos
+ui/
+  calendar.js, charts.js, monthYearPicker.js, render.js, renderSummary.js
+utils/
+  dates.js
+main.js               # estado global, navegación entre secciones, refreshUI()
+index.html, style.css
+```
+
+### Modelo de datos (localStorage)
+
+- `expenses`: array de `{ id (UUID), type, amount, date: "YYYY-MM-DD", category }` (`type` es el nombre del gasto).
+- `knownExpenses`: objeto `{ [type]: { category } }`. Cuando se carga un gasto con un nombre conocido, se le asigna la categoría automáticamente; si no, va a `others`.
+
+### Funcionalidades
+
+- **Home:** calendario mensual, selección de día activo, lista de gastos del día, formulario dinámico para agregar y eliminar gastos.
+- **Estadísticas:** totales diarios y mensuales, resumen por categoría con porcentajes, categoría dominante, gasto más alto del mes, promedio diario y gráficos de barras.
+- **Resúmenes:** semanal, mensual y anual, comparación entre meses e historial del mes seleccionado.
+
+### Funciones de `expensesService.js` a portar
+
+| Función v1 | Qué hace |
+|---|---|
+| `addExpense` / `removeExpense` | CRUD, con autocategorización vía `knownExpenses` |
+| `getExpensesPerDate`, `getTotalPerDate`, `getTotalByDate` | gastos y total de un día (las dos últimas están duplicadas) |
+| `getExpensesPerMonth`, `getTotalPerMonth` | gastos y total del mes |
+| `getCategorySummary`, `getTopCategory` | totales por categoría y categoría dominante |
+| `getHighestExpense`, `getDailyAverage` | gasto más alto del mes y promedio diario |
+| `getWeeklySummary`, `getHighestWeek` | agrupa el mes en semanas y detecta la semana más alta |
+| `getMonthlyHistory` | gastos del mes agrupados por fecha |
+| `getComparisonData` | compara totales por categoría entre dos meses |
+| `getYearlySummary` | totales mensuales, mes más alto y más bajo, categorías, promedio |
+
+### Bugs conocidos de la v1 (no repetir en la v2)
+
+1. **Bug de zona horaria:** `getExpensesPerMonth` usa `new Date("YYYY-MM-DD")`, que JS interpreta como UTC. En Buenos Aires (UTC-3), un gasto del día 1 aparece en el mes anterior. `getWeeklySummary` parte el string y no tiene el problema, así que hay inconsistencia entre funciones.
+2. `getTotalPerDate` y `getTotalByDate` duplican la misma lógica.
+3. Quedó un `console.log(history)` de debug en `main.js`.
+
+**Regla para la v2:** las fechas de gasto se manejan **siempre como string `YYYY-MM-DD`** (tipo `DATE` en Postgres). Nunca se convierten a `Date` de JS para filtrar ni agrupar.
+
+## 3. Stack definido para la v2
+
+### Frontend (`apps/web`)
+
+| Herramienta | Uso |
+|---|---|
+| React + TypeScript | framework de UI |
+| Vite | bundler y servidor de desarrollo |
+| Tailwind CSS | estilos |
+| React Router | navegación (home / estadísticas / resúmenes / auth) |
+| TanStack Query | estado del servidor: fetching, cache, invalidación después de mutaciones |
+| react-hook-form + Zod | formularios con validación (esquemas compartidos con el back) |
+| Vitest + React Testing Library | tests |
+| Better Auth client | `signIn`, `signOut`, `useSession` |
+
+### Backend (`apps/api`)
+
+| Herramienta | Uso |
+|---|---|
+| Node.js + Express + TypeScript | API REST |
+| Drizzle ORM (versión estable 0.45.x) | acceso a datos y definición del schema en TS |
+| drizzle-kit | genera migraciones en archivos `.sql` (`generate` + `migrate`; `push` solo para experimentar) |
+| Zod | validación de bodies y query params |
+| Better Auth + `@better-auth/drizzle-adapter` | autenticación con sesiones en la base |
+
+### Base de datos
+
+- **PostgreSQL en Neon**, plan gratis: 1 GB por proyecto y escala a cero tras 5 minutos sin uso, pero se reactiva en milisegundos y nunca queda pausada.
+- **Branches de Neon:** `main` (producción) y `dev` (desarrollo local). Las migraciones se prueban primero en `dev`.
+- **Driver:** `drizzle-orm/neon-http` para las funciones serverless. Si hace falta una transacción interactiva, se usa el `Pool` por WebSocket (`drizzle-orm/neon-serverless`).
+
+### Deploy
+
+- **Vercel**, con dos proyectos apuntando al mismo repo (Root Directory `apps/web` y `apps/api`).
+- **Rewrite en el front:** `/api/*` → API, para que front y back compartan dominio y la cookie de sesión funcione sin pelear con `SameSite=None` ni con CORS con credenciales.
+
+### Por qué este stack (resumen de decisiones)
+
+- **Postgres y no Firebase:** los datos son relacionales y casi todo son agregaciones (totales por mes, por categoría, comparaciones). En SQL es un `GROUP BY`; en Firestore habría que calcular en el cliente.
+- **Neon y no Supabase:** Supabase pausa los proyectos gratis después de 7 días con poca actividad. Neon no se pausa. Además quiero una API propia para mostrar backend.
+- **Drizzle y no Prisma:** es SQL tipado, genera migraciones `.sql` legibles, funciona nativo con el driver serverless de Neon y tiene bundle chico.
+- **Better Auth y no JWT propio:** el JWT con bcrypt ya lo hice en JettyWallet. Better Auth suma sesiones revocables en la base, seguridad incluida (rate limiting, CSRF, cookies seguras) y plugins como OAuth y verificación de email.
+- **Monorepo:** permite compartir esquemas Zod y tipos entre front y back, y que cada feature sea un solo PR. También deja un solo link para mostrar.
+
+## 4. Estructura del monorepo
+
+Se trabaja **en el mismo repositorio**, para conservar el historial que muestra la evolución de v1 a v2.
+
+```
+expense-manager/
+├── apps/
+│   ├── web/                 # React + Vite + Tailwind
+│   │   └── src/
+│   │       ├── components/  # ex ui/
+│   │       ├── pages/       # home, statistics, summaries, auth
+│   │       ├── hooks/       # hooks de TanStack Query (useExpenses, useMonthlyStats…)
+│   │       ├── api/         # cliente HTTP (ex data/)
+│   │       └── lib/         # authClient, queryClient, utils
+│   └── api/                 # Express
+│       └── src/
+│           ├── db/          # schema Drizzle, conexión, seed
+│           ├── auth/        # configuración de Better Auth
+│           ├── routes/
+│           ├── services/    # lógica de negocio (ex logic/)
+│           └── middleware/  # requireAuth, validate(zodSchema), errorHandler
+├── packages/
+│   └── shared/              # esquemas Zod, tipos inferidos (z.infer), utils de fechas
+├── drizzle/                 # migraciones .sql generadas
+├── docs/
+│   └── plan-v2.md           # este documento
+├── package.json             # npm workspaces
+├── tsconfig.base.json
+└── CLAUDE.md
+```
+
+Reglas:
+
+- `packages/shared` **no depende** de Drizzle, Express ni React. Solo Zod y utilidades puras.
+- Los esquemas Zod de `shared` se escriben a mano. `drizzle-zod` se puede usar dentro de `apps/api`, pero no en `shared`.
+- Las utilidades de fechas viven en `shared` y trabajan con strings `YYYY-MM-DD`.
+- Herramienta de workspaces: npm workspaces. Turborepo o Nx no hacen falta por ahora.
+
+## 5. Modelo de datos (borrador)
+
+Las tablas de auth (`user`, `session`, `account`, `verification`) **las genera el CLI de Better Auth** y se migran con drizzle-kit como cualquier otra tabla.
+
+```sql
+categories (
+  id          uuid PK,
+  user_id     text NOT NULL REFERENCES "user"(id) ON DELETE CASCADE,
+  name        text NOT NULL,
+  color       text,
+  created_at  timestamptz DEFAULT now(),
+  UNIQUE (user_id, name)
+)
+
+expenses (
+  id           uuid PK,
+  user_id      text NOT NULL REFERENCES "user"(id) ON DELETE CASCADE,
+  description  text NOT NULL,          -- ex "type" en la v1
+  amount       numeric(12,2) NOT NULL CHECK (amount > 0),
+  date         date NOT NULL,
+  category_id  uuid NOT NULL REFERENCES categories(id),
+  created_at   timestamptz DEFAULT now(),
+  updated_at   timestamptz DEFAULT now()
+)
+
+category_rules (                       -- ex knownExpenses
+  user_id          text NOT NULL REFERENCES "user"(id) ON DELETE CASCADE,
+  normalized_name  text NOT NULL,      -- lowercase + trim
+  category_id      uuid NOT NULL REFERENCES categories(id),
+  PRIMARY KEY (user_id, normalized_name)
+)
+```
+
+Reglas del modelo:
+
+- `amount` es `numeric` (o entero en centavos), **nunca float**.
+- `date` es `DATE`. Hay que configurar el driver para que devuelva `DATE` como string y no como `Date` de JS.
+- Toda consulta de datos del usuario filtra por `user_id` de la sesión. **Nunca** se toma el `user_id` del body.
+- Los tipos de `user.id` deben coincidir con lo que genere Better Auth (por defecto `text`).
+
+### Decisiones pendientes del modelo
+
+- [x] **Categorías por defecto:** **una copia por usuario al registrarse** (`user_id NOT NULL`). Ver sección 10.
+- [ ] **Índices** para estadísticas: probablemente `expenses (user_id, date)` y `expenses (user_id, category_id)`.
+- [ ] **Seed del usuario demo:** cuántos meses de datos y cómo se resetea.
+- [ ] ¿Columna `currency` desde el inicio? (Por ahora todo en ARS.)
+
+## 6. Autenticación (Better Auth)
+
+- **Modelo:** sesiones guardadas en la base, **no JWT**. La cookie httpOnly lleva un token opaco y en cada request se valida la sesión en la base. Se puede activar `cookieCache` (por ejemplo 5 minutos) para evitar la consulta en cada request.
+- **Contraseñas:** scrypt por defecto (configurable).
+- **Montaje en Express:** el handler de Better Auth va en `/api/auth/*` y **se monta antes de `express.json()`**.
+- **Middleware `requireAuth`:** llama a `auth.api.getSession({ headers: fromNodeHeaders(req.headers) })`, responde 401 si no hay sesión y, si hay, pone `req.user` y `req.session`.
+- **Front:** `authClient` con `signIn.email`, `signUp.email`, `signOut` y `useSession`. Rutas protegidas con un wrapper en React Router. Ojo: hay que chequear `session?.user`, no solo `session`.
+- **Etapa 1:** email + contraseña.
+- **Etapa posterior:** login con Google (plugin) y usuario demo con acceso en un clic.
+
+## 7. API (borrador de endpoints)
+
+Todo bajo `/api`, protegido con `requireAuth` salvo auth.
+
+```
+GET    /api/expenses?date=YYYY-MM-DD          # gastos de un día
+GET    /api/expenses?month=YYYY-MM            # gastos de un mes
+POST   /api/expenses                          # crea; si no viene categoría, aplica category_rules
+PATCH  /api/expenses/:id
+DELETE /api/expenses/:id
+
+GET    /api/categories
+POST   /api/categories                        # (a definir según decisión de categorías)
+
+GET    /api/stats/monthly?month=YYYY-MM       # total, por categoría + %, top categoría, gasto más alto, promedio diario
+GET    /api/stats/weekly?month=YYYY-MM        # semanas del mes + semana más alta
+GET    /api/stats/yearly?year=YYYY            # resumen anual
+GET    /api/stats/compare?a=YYYY-MM&b=YYYY-MM # comparación por categoría
+```
+
+- Las estadísticas se resuelven **en SQL** (`date_trunc`, `GROUP BY`, `SUM`, `AVG`) con el helper `sql` de Drizzle y resultados tipados. No se trae todo para calcular en JS.
+- Validación de params y bodies con los esquemas Zod de `shared`, mediante un middleware `validate`.
+- Errores con un formato uniforme (`{ error: { code, message } }`) desde un `errorHandler` central.
+
+## 8. Roadmap de migración
+
+### Etapa 0 — Preparación
+- [ ] `git tag v1-vanilla` y push del tag.
+- [x] Crear la rama `v2`.
+- [ ] Armar el monorepo con npm workspaces, `tsconfig.base.json`, ESLint y Prettier.
+- [ ] Scaffold de `apps/web` (Vite + React + TS + Tailwind), `apps/api` (Express + TS) y `packages/shared`.
+
+### Etapa 1 — Base de datos
+- [ ] Proyecto en Neon con branches `main` y `dev`. Variables de entorno (`.env` fuera del repo; `.env.example` commiteado).
+- [ ] Conexión con Drizzle y configuración de `drizzle.config.ts`.
+- [ ] Resolver las decisiones pendientes del modelo (sección 5).
+- [ ] Schema de dominio + primera migración.
+- [ ] Script de seed (categorías por defecto y usuario demo).
+
+### Etapa 2 — Auth
+- [ ] Configurar Better Auth con el adapter de Drizzle y generar sus tablas.
+- [ ] Montar el handler en Express y crear el middleware `requireAuth`.
+- [ ] Pantallas de registro y login en el front, rutas protegidas y logout.
+
+### Etapa 3 — CRUD de gastos
+- [ ] Esquemas Zod en `shared` (`expenseCreateSchema`, `expenseUpdateSchema`, etc.).
+- [ ] Endpoints de gastos con autocategorización por `category_rules`.
+- [ ] Home en React: calendario, selector de mes y año, lista del día, formulario.
+- [ ] Hooks de TanStack Query con invalidación después de crear, editar o borrar.
+
+### Etapa 4 — Estadísticas y resúmenes
+- [ ] Portar las funciones de `expensesService.js` a consultas SQL (ver tabla de la sección 2).
+- [ ] Páginas de estadísticas y resúmenes. La librería de gráficos está **a definir**.
+
+### Etapa 5 — Calidad y deploy
+- [ ] Tests con Vitest: utils de `shared`, servicios del back y componentes clave. Estrategia de tests de la API **a definir**.
+- [ ] Deploy en Vercel (2 proyectos + rewrite `/api/*`).
+- [ ] Migraciones aplicadas en el branch `main` de Neon.
+- [ ] README de la v2 que explique la arquitectura, las decisiones y cómo correrla, y que mencione la v1 (tag `v1-vanilla`).
+
+### Etapa 6 — Mejoras (roadmap original de la v1 y nuevas)
+- [ ] Login con Google y usuario demo.
+- [ ] Tendencias de gasto y detección de gastos chicos frecuentes.
+- [ ] Colores dinámicos por categoría.
+- [ ] Filtros personalizados, exportar datos, metas de gasto y alertas.
+
+## 9. Temas todavía abiertos
+
+- Librería de gráficos.
+- Estrategia de tests de la API (por ejemplo, Supertest contra un branch de Neon de test).
+- Manejo de moneda.
+
+## 10. Decisiones tomadas
+
+### Categorías por defecto: copia por usuario
+Al registrarse, cada usuario recibe sus propias categorías por defecto (food, transport, services, entertainment, others). `categories.user_id` es `NOT NULL`.
+
+- Cada usuario puede editar o borrar sus categorías sin afectar a otros.
+- Todas las consultas usan el mismo filtro (`WHERE user_id = $me`), sin el caso especial `OR user_id IS NULL`.
+- `UNIQUE (user_id, name)` funciona sin trucos. Con filas compartidas (`user_id NULL`) no alcanzaría, porque en Postgres dos `NULL` no se consideran iguales dentro de una restricción UNIQUE: se podrían duplicar las categorías por defecto, o un usuario podría crear "food" además de la compartida.
+- Costo: unas pocas filas por usuario. Se insertan al crear el usuario, idealmente en la misma transacción.
+
+### Drivers de Neon
+- `drizzle-orm/neon-http` para las consultas de la app: cada consulta es un request HTTP, ideal para serverless.
+- `neon-http` no soporta **transacciones interactivas** (`BEGIN`, consultas con lógica en el medio, `COMMIT`), porque no mantiene una conexión abierta. Solo ofrece `db.batch([...])`, que es atómico pero no interactivo.
+- Si Better Auth (u otra parte) necesita transacciones, se le pasa una instancia con `drizzle-orm/neon-serverless` (Pool por WebSocket).
+
+### Promedios: sobre días calendario
+La v1 calculaba el promedio diario como `total / días con gastos`. Ese número sube cuanto menos días se gasta (gastar $30.000 en un solo día da "$30.000 por día") y no permite comparar meses. En la v2:
+
+- **Promedio diario = total / días del período.** En un mes pasado, los días del mes. En el mes en curso, los días transcurridos hasta hoy inclusive (el "hoy" lo manda el cliente).
+- Mismo criterio para el promedio mensual del resumen anual: total / meses del período (transcurridos, si es el año en curso).
+- Opcional: mostrar además el "promedio por día con gastos", con ese nombre explícito.
+- Los montos se redondean solo al mostrarlos. La base y la API trabajan con valores exactos.
+
+### Fechas: fecha de calendario, no instante
+Una fecha de gasto es una fecha de calendario, como un cumpleaños: no tiene hora ni zona horaria.
+
+1. En la base es `DATE`, y en Drizzle `date(..., { mode: "string" })`. Viaja como `"YYYY-MM-DD"` de punta a punta.
+2. Validación con Zod sin `Date`: regex más un chequeo de que el día exista (rechaza `2026-02-30`).
+3. Las utilidades de `shared` trabajan sobre strings: `todayLocal()`, `monthRange("YYYY-MM")`, `daysInMonth`, `addDays`. Los strings `YYYY-MM-DD` se comparan directo porque su orden alfabético es el cronológico.
+4. En SQL se filtra por rangos: `date >= '2026-03-01' AND date < '2026-04-01'`.
+5. **El "hoy" lo decide el cliente.** Los servidores de Vercel corren en UTC: a las 22 hs en Buenos Aires ya es el día siguiente. La API nunca calcula "hoy" por su cuenta.
+6. `created_at` y `updated_at` sí son instantes (`timestamptz`) y se muestran con `Intl.DateTimeFormat`.
+7. Los tests de fechas corren con varias zonas horarias (`TZ=America/Argentina/Buenos_Aires`, `UTC`, `Pacific/Kiritimati`).
+
+### Flujo de ramas
+```
+main ──●──────────────────────────────────────────●  (merge final)
+       │ tag v1-vanilla                          ↑
+       └─ v2 ──●─────●─────●─────●──────────────┘
+               ↑     ↑     ↑     ↑
+        feat/monorepo  feat/db  feat/auth  feat/expenses...
+```
+Cada feature sale de `v2` en una rama `feat/*` y vuelve a `v2` con un PR. Al terminar, `v2` se mergea a `main`.
+
+### Datos de la v1
+No se importan: eran datos de prueba.
