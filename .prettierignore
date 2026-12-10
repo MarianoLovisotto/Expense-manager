@@ -1,0 +1,14 @@
+package-lock.json
+dist/
+coverage/
+drizzle/
+
+# Código de la v1 (se conserva en el tag v1-vanilla)
+data/
+logic/
+ui/
+utils/
+main.js
+index.html
+style.css
+Readme.md
