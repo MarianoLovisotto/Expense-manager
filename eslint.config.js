@@ -7,16 +7,7 @@ import globals from "globals";
 import tseslint from "typescript-eslint";
 
 export default defineConfig([
-  globalIgnores([
-    "**/dist/**",
-    "**/coverage/**",
-    // Código de la v1 (se conserva en el tag v1-vanilla)
-    "data/**",
-    "logic/**",
-    "ui/**",
-    "utils/**",
-    "main.js",
-  ]),
+  globalIgnores(["**/dist/**", "**/coverage/**"]),
 
   js.configs.recommended,
   tseslint.configs.recommended,
