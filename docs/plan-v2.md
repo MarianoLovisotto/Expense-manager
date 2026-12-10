@@ -15,6 +15,8 @@ Restricción clave: **todo el hosting tiene que ser gratuito y permanente** (por
 
 ### Estructura
 
+El código de la v1 ya no está en la rama `v2`. Se conserva en el tag `v1-vanilla` (por ejemplo: `git show v1-vanilla:logic/expensesService.js`).
+
 ```
 data/
   categories.js       # array fijo: food, transport, services, entertainment, others
@@ -91,7 +93,8 @@ index.html, style.css
 ### Base de datos
 
 - **PostgreSQL en Neon**, plan gratis: 1 GB por proyecto y escala a cero tras 5 minutos sin uso, pero se reactiva en milisegundos y nunca queda pausada.
-- **Branches de Neon:** `main` (producción) y `dev` (desarrollo local). Las migraciones se prueban primero en `dev`.
+- **Branches de Neon:** `production` (producción; Neon lo llama así, no `main`) y `dev` (desarrollo local). Las migraciones se prueban primero en `dev`.
+- **Variables de entorno** (en `apps/api/.env`): `DATABASE_URL` (con pooling, host con `-pooler`) para la app y `DATABASE_URL_UNPOOLED` (directa) para `drizzle-kit`. Son los mismos nombres que usa la integración de Neon con Vercel.
 - **Driver:** `drizzle-orm/neon-http` para las funciones serverless. Si hace falta una transacción interactiva, se usa el `Pool` por WebSocket (`drizzle-orm/neon-serverless`).
 
 ### Deploy
@@ -145,7 +148,7 @@ Reglas:
 - Las utilidades de fechas viven en `shared` y trabajan con strings `YYYY-MM-DD`.
 - Herramienta de workspaces: npm workspaces. Turborepo o Nx no hacen falta por ahora.
 
-## 5. Modelo de datos (borrador)
+## 5. Modelo de datos
 
 Las tablas de auth (`user`, `session`, `account`, `verification`) **las genera el CLI de Better Auth** y se migran con drizzle-kit como cualquier otra tabla.
 
@@ -165,22 +168,23 @@ expenses (
   description  text NOT NULL,          -- ex "type" en la v1
   amount       numeric(12,2) NOT NULL CHECK (amount > 0),
   date         date NOT NULL,
-  category_id  uuid NOT NULL REFERENCES categories(id),
+  category_id  uuid NOT NULL REFERENCES categories(id) ON DELETE RESTRICT,
   created_at   timestamptz DEFAULT now(),
   updated_at   timestamptz DEFAULT now()
 )
+-- índices: expenses (user_id, date) y expenses (category_id)
 
 category_rules (                       -- ex knownExpenses
   user_id          text NOT NULL REFERENCES "user"(id) ON DELETE CASCADE,
   normalized_name  text NOT NULL,      -- lowercase + trim
-  category_id      uuid NOT NULL REFERENCES categories(id),
+  category_id      uuid NOT NULL REFERENCES categories(id) ON DELETE CASCADE,
   PRIMARY KEY (user_id, normalized_name)
 )
 ```
 
 Reglas del modelo:
 
-- `amount` es `numeric` (o entero en centavos), **nunca float**.
+- `amount` es `numeric(12,2)`, **nunca float**. Llega a JS como string.
 - `date` es `DATE`. Hay que configurar el driver para que devuelva `DATE` como string y no como `Date` de JS.
 - Toda consulta de datos del usuario filtra por `user_id` de la sesión. **Nunca** se toma el `user_id` del body.
 - Los tipos de `user.id` deben coincidir con lo que genere Better Auth (por defecto `text`).
@@ -188,9 +192,12 @@ Reglas del modelo:
 ### Decisiones pendientes del modelo
 
 - [x] **Categorías por defecto:** **una copia por usuario al registrarse** (`user_id NOT NULL`). Ver sección 10.
-- [ ] **Índices** para estadísticas: probablemente `expenses (user_id, date)` y `expenses (user_id, category_id)`.
-- [ ] **Seed del usuario demo:** cuántos meses de datos y cómo se resetea.
-- [ ] ¿Columna `currency` desde el inicio? (Por ahora todo en ARS.)
+- [x] **Índices:** `expenses (user_id, date)` y `expenses (category_id)`. Ver sección 10.
+- [x] **Seed:** no hay categorías globales que sembrar (son por usuario). El usuario demo pasa a la Etapa 6.
+- [x] **Moneda:** sin columna `currency` por ahora; todo en ARS.
+- [x] **Montos:** `numeric(12,2)`, no centavos.
+- [x] **Borrar una categoría con gastos:** ver sección 10.
+- [ ] **Tipo de UUID** para las claves primarias: `gen_random_uuid()` (v4) o `uuidv7()` (Postgres 18).
 
 ## 6. Autenticación (Better Auth)
 
@@ -214,7 +221,9 @@ PATCH  /api/expenses/:id
 DELETE /api/expenses/:id
 
 GET    /api/categories
-POST   /api/categories                        # (a definir según decisión de categorías)
+POST   /api/categories
+PATCH  /api/categories/:id
+DELETE /api/categories/:id?moveTo=<id>       # sin moveTo y con gastos → 409 CATEGORY_HAS_EXPENSES
 
 GET    /api/stats/monthly?month=YYYY-MM       # total, por categoría + %, top categoría, gasto más alto, promedio diario
 GET    /api/stats/weekly?month=YYYY-MM        # semanas del mes + semana más alta
@@ -237,15 +246,17 @@ GET    /api/stats/compare?a=YYYY-MM&b=YYYY-MM # comparación por categoría
 
 ### Etapa 1 — Base de datos
 
-- [ ] Proyecto en Neon con branches `main` y `dev`. Variables de entorno (`.env` fuera del repo; `.env.example` commiteado).
+- [x] Proyecto en Neon con branches `production` y `dev`. Variables de entorno (`.env` fuera del repo; `.env.example` commiteado).
+- [x] Borrar el código de la v1 de la rama `v2` (queda en el tag `v1-vanilla`).
 - [ ] Conexión con Drizzle y configuración de `drizzle.config.ts`.
 - [ ] Resolver las decisiones pendientes del modelo (sección 5).
-- [ ] Schema de dominio + primera migración.
-- [ ] Script de seed (categorías por defecto y usuario demo).
+- [ ] Schema de las tablas de Better Auth (generado con su CLI). El handler y el middleware siguen en la Etapa 2.
+- [ ] Schema de dominio + primera migración, aplicada en el branch `dev`.
 
 ### Etapa 2 — Auth
 
-- [ ] Configurar Better Auth con el adapter de Drizzle y generar sus tablas.
+- [ ] Configurar Better Auth con el adapter de Drizzle (las tablas se generaron en la Etapa 1).
+- [ ] Crear las categorías por defecto del usuario al registrarse.
 - [ ] Montar el handler en Express y crear el middleware `requireAuth`.
 - [ ] Pantallas de registro y login en el front, rutas protegidas y logout.
 
@@ -265,12 +276,15 @@ GET    /api/stats/compare?a=YYYY-MM&b=YYYY-MM # comparación por categoría
 
 - [ ] Tests con Vitest: utils de `shared`, servicios del back y componentes clave. Estrategia de tests de la API **a definir**.
 - [ ] Deploy en Vercel (2 proyectos + rewrite `/api/*`).
-- [ ] Migraciones aplicadas en el branch `main` de Neon.
+- [ ] Migraciones aplicadas en el branch `production` de Neon.
+- [ ] Revisar qué rama toma Vercel como producción.
+- [ ] Merge de `v2` a `main` y volver a poner `main` como rama por defecto en GitHub.
 - [ ] README de la v2 que explique la arquitectura, las decisiones y cómo correrla, y que mencione la v1 (tag `v1-vanilla`).
 
 ### Etapa 6 — Mejoras (roadmap original de la v1 y nuevas)
 
-- [ ] Login con Google y usuario demo.
+- [ ] Login con Google.
+- [ ] Usuario demo con acceso en un clic, con seed de datos de ejemplo y reseteo.
 - [ ] Tendencias de gasto y detección de gastos chicos frecuentes.
 - [ ] Colores dinámicos por categoría.
 - [ ] Filtros personalizados, exportar datos, metas de gasto y alertas.
@@ -330,6 +344,31 @@ main ──●──────────────────────
 ```
 
 Cada feature sale de `v2` en una rama `feat/*` y vuelve a `v2` con un PR. Al terminar, `v2` se mergea a `main`.
+
+### Montos, moneda e índices
+
+- **Montos en `numeric(12,2)`:** las sumas en SQL son exactas y los valores se leen tal cual en la base. Llegan a JS como string, lo que evita los floats por diseño.
+- **Sin columna `currency`** por ahora: todo es ARS. Si hace falta, es una migración simple (`ADD COLUMN currency text NOT NULL DEFAULT 'ARS'`).
+- **Índices:**
+  - `expenses (user_id, date)`: casi todas las consultas filtran por usuario y rango de fechas.
+  - `expenses (category_id)`: Postgres no indexa solas las claves foráneas, y sin este índice cada borrado o chequeo de una categoría recorre toda la tabla.
+  - `(user_id, category_id)` no hace falta: las estadísticas primero filtran por fecha y después agrupan por categoría.
+
+### Borrar una categoría con gastos
+
+- **Base:** `expenses.category_id` es `ON DELETE RESTRICT`: la base nunca deja gastos huérfanos.
+- **API:** `DELETE /api/categories/:id` sobre una categoría con gastos responde `409` con código `CATEGORY_HAS_EXPENSES` y la cantidad de gastos.
+- **Front:** un modal pide elegir la categoría destino, o crear una nueva en ese momento, y llama a `DELETE /api/categories/:id?moveTo=<id>`.
+- **Servicio:** en una transacción (driver `neon-serverless`) mueve los gastos y las reglas de `category_rules` a la categoría destino y después borra la original.
+- `category_rules.category_id` es `ON DELETE CASCADE`: una regla es solo una sugerencia de autocategorización, y no tiene sentido que impida borrar una categoría que ya no tiene gastos.
+
+### Orden de la Etapa 1
+
+El schema de dominio tiene claves foráneas a la tabla `"user"`, que es de Better Auth. Por eso el schema de las tablas de auth se genera en la Etapa 1, para que la primera migración sea coherente. La configuración del handler, el middleware y las pantallas siguen en la Etapa 2.
+
+### Seed
+
+Como las categorías son por usuario, no hay categorías globales que sembrar: se crean con una función al registrarse (Etapa 2). El usuario demo necesita Better Auth para guardar la contraseña con hash, así que pasa a la Etapa 6, junto con el acceso en un clic.
 
 ### Datos de la v1
 
