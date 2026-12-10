@@ -43,17 +43,17 @@ index.html, style.css
 
 ### Funciones de `expensesService.js` a portar
 
-| Función v1 | Qué hace |
-|---|---|
-| `addExpense` / `removeExpense` | CRUD, con autocategorización vía `knownExpenses` |
-| `getExpensesPerDate`, `getTotalPerDate`, `getTotalByDate` | gastos y total de un día (las dos últimas están duplicadas) |
-| `getExpensesPerMonth`, `getTotalPerMonth` | gastos y total del mes |
-| `getCategorySummary`, `getTopCategory` | totales por categoría y categoría dominante |
-| `getHighestExpense`, `getDailyAverage` | gasto más alto del mes y promedio diario |
-| `getWeeklySummary`, `getHighestWeek` | agrupa el mes en semanas y detecta la semana más alta |
-| `getMonthlyHistory` | gastos del mes agrupados por fecha |
-| `getComparisonData` | compara totales por categoría entre dos meses |
-| `getYearlySummary` | totales mensuales, mes más alto y más bajo, categorías, promedio |
+| Función v1                                                | Qué hace                                                         |
+| --------------------------------------------------------- | ---------------------------------------------------------------- |
+| `addExpense` / `removeExpense`                            | CRUD, con autocategorización vía `knownExpenses`                 |
+| `getExpensesPerDate`, `getTotalPerDate`, `getTotalByDate` | gastos y total de un día (las dos últimas están duplicadas)      |
+| `getExpensesPerMonth`, `getTotalPerMonth`                 | gastos y total del mes                                           |
+| `getCategorySummary`, `getTopCategory`                    | totales por categoría y categoría dominante                      |
+| `getHighestExpense`, `getDailyAverage`                    | gasto más alto del mes y promedio diario                         |
+| `getWeeklySummary`, `getHighestWeek`                      | agrupa el mes en semanas y detecta la semana más alta            |
+| `getMonthlyHistory`                                       | gastos del mes agrupados por fecha                               |
+| `getComparisonData`                                       | compara totales por categoría entre dos meses                    |
+| `getYearlySummary`                                        | totales mensuales, mes más alto y más bajo, categorías, promedio |
 
 ### Bugs conocidos de la v1 (no repetir en la v2)
 
@@ -67,26 +67,26 @@ index.html, style.css
 
 ### Frontend (`apps/web`)
 
-| Herramienta | Uso |
-|---|---|
-| React + TypeScript | framework de UI |
-| Vite | bundler y servidor de desarrollo |
-| Tailwind CSS | estilos |
-| React Router | navegación (home / estadísticas / resúmenes / auth) |
-| TanStack Query | estado del servidor: fetching, cache, invalidación después de mutaciones |
-| react-hook-form + Zod | formularios con validación (esquemas compartidos con el back) |
-| Vitest + React Testing Library | tests |
-| Better Auth client | `signIn`, `signOut`, `useSession` |
+| Herramienta                    | Uso                                                                      |
+| ------------------------------ | ------------------------------------------------------------------------ |
+| React + TypeScript             | framework de UI                                                          |
+| Vite                           | bundler y servidor de desarrollo                                         |
+| Tailwind CSS                   | estilos                                                                  |
+| React Router                   | navegación (home / estadísticas / resúmenes / auth)                      |
+| TanStack Query                 | estado del servidor: fetching, cache, invalidación después de mutaciones |
+| react-hook-form + Zod          | formularios con validación (esquemas compartidos con el back)            |
+| Vitest + React Testing Library | tests                                                                    |
+| Better Auth client             | `signIn`, `signOut`, `useSession`                                        |
 
 ### Backend (`apps/api`)
 
-| Herramienta | Uso |
-|---|---|
-| Node.js + Express + TypeScript | API REST |
-| Drizzle ORM (versión estable 0.45.x) | acceso a datos y definición del schema en TS |
-| drizzle-kit | genera migraciones en archivos `.sql` (`generate` + `migrate`; `push` solo para experimentar) |
-| Zod | validación de bodies y query params |
-| Better Auth + `@better-auth/drizzle-adapter` | autenticación con sesiones en la base |
+| Herramienta                                  | Uso                                                                                           |
+| -------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| Node.js + Express + TypeScript               | API REST                                                                                      |
+| Drizzle ORM (versión estable 0.45.x)         | acceso a datos y definición del schema en TS                                                  |
+| drizzle-kit                                  | genera migraciones en archivos `.sql` (`generate` + `migrate`; `push` solo para experimentar) |
+| Zod                                          | validación de bodies y query params                                                           |
+| Better Auth + `@better-auth/drizzle-adapter` | autenticación con sesiones en la base                                                         |
 
 ### Base de datos
 
@@ -229,12 +229,14 @@ GET    /api/stats/compare?a=YYYY-MM&b=YYYY-MM # comparación por categoría
 ## 8. Roadmap de migración
 
 ### Etapa 0 — Preparación
+
 - [ ] `git tag v1-vanilla` y push del tag.
 - [x] Crear la rama `v2`.
-- [ ] Armar el monorepo con npm workspaces, `tsconfig.base.json`, ESLint y Prettier.
-- [ ] Scaffold de `apps/web` (Vite + React + TS + Tailwind), `apps/api` (Express + TS) y `packages/shared`.
+- [x] Armar el monorepo con npm workspaces, `tsconfig.base.json`, ESLint y Prettier.
+- [x] Scaffold de `apps/web` (Vite + React + TS + Tailwind), `apps/api` (Express + TS) y `packages/shared`.
 
 ### Etapa 1 — Base de datos
+
 - [ ] Proyecto en Neon con branches `main` y `dev`. Variables de entorno (`.env` fuera del repo; `.env.example` commiteado).
 - [ ] Conexión con Drizzle y configuración de `drizzle.config.ts`.
 - [ ] Resolver las decisiones pendientes del modelo (sección 5).
@@ -242,27 +244,32 @@ GET    /api/stats/compare?a=YYYY-MM&b=YYYY-MM # comparación por categoría
 - [ ] Script de seed (categorías por defecto y usuario demo).
 
 ### Etapa 2 — Auth
+
 - [ ] Configurar Better Auth con el adapter de Drizzle y generar sus tablas.
 - [ ] Montar el handler en Express y crear el middleware `requireAuth`.
 - [ ] Pantallas de registro y login en el front, rutas protegidas y logout.
 
 ### Etapa 3 — CRUD de gastos
+
 - [ ] Esquemas Zod en `shared` (`expenseCreateSchema`, `expenseUpdateSchema`, etc.).
 - [ ] Endpoints de gastos con autocategorización por `category_rules`.
 - [ ] Home en React: calendario, selector de mes y año, lista del día, formulario.
 - [ ] Hooks de TanStack Query con invalidación después de crear, editar o borrar.
 
 ### Etapa 4 — Estadísticas y resúmenes
+
 - [ ] Portar las funciones de `expensesService.js` a consultas SQL (ver tabla de la sección 2).
 - [ ] Páginas de estadísticas y resúmenes. La librería de gráficos está **a definir**.
 
 ### Etapa 5 — Calidad y deploy
+
 - [ ] Tests con Vitest: utils de `shared`, servicios del back y componentes clave. Estrategia de tests de la API **a definir**.
 - [ ] Deploy en Vercel (2 proyectos + rewrite `/api/*`).
 - [ ] Migraciones aplicadas en el branch `main` de Neon.
 - [ ] README de la v2 que explique la arquitectura, las decisiones y cómo correrla, y que mencione la v1 (tag `v1-vanilla`).
 
 ### Etapa 6 — Mejoras (roadmap original de la v1 y nuevas)
+
 - [ ] Login con Google y usuario demo.
 - [ ] Tendencias de gasto y detección de gastos chicos frecuentes.
 - [ ] Colores dinámicos por categoría.
@@ -277,6 +284,7 @@ GET    /api/stats/compare?a=YYYY-MM&b=YYYY-MM # comparación por categoría
 ## 10. Decisiones tomadas
 
 ### Categorías por defecto: copia por usuario
+
 Al registrarse, cada usuario recibe sus propias categorías por defecto (food, transport, services, entertainment, others). `categories.user_id` es `NOT NULL`.
 
 - Cada usuario puede editar o borrar sus categorías sin afectar a otros.
@@ -285,11 +293,13 @@ Al registrarse, cada usuario recibe sus propias categorías por defecto (food, t
 - Costo: unas pocas filas por usuario. Se insertan al crear el usuario, idealmente en la misma transacción.
 
 ### Drivers de Neon
+
 - `drizzle-orm/neon-http` para las consultas de la app: cada consulta es un request HTTP, ideal para serverless.
 - `neon-http` no soporta **transacciones interactivas** (`BEGIN`, consultas con lógica en el medio, `COMMIT`), porque no mantiene una conexión abierta. Solo ofrece `db.batch([...])`, que es atómico pero no interactivo.
 - Si Better Auth (u otra parte) necesita transacciones, se le pasa una instancia con `drizzle-orm/neon-serverless` (Pool por WebSocket).
 
 ### Promedios: sobre días calendario
+
 La v1 calculaba el promedio diario como `total / días con gastos`. Ese número sube cuanto menos días se gasta (gastar $30.000 en un solo día da "$30.000 por día") y no permite comparar meses. En la v2:
 
 - **Promedio diario = total / días del período.** En un mes pasado, los días del mes. En el mes en curso, los días transcurridos hasta hoy inclusive (el "hoy" lo manda el cliente).
@@ -298,6 +308,7 @@ La v1 calculaba el promedio diario como `total / días con gastos`. Ese número 
 - Los montos se redondean solo al mostrarlos. La base y la API trabajan con valores exactos.
 
 ### Fechas: fecha de calendario, no instante
+
 Una fecha de gasto es una fecha de calendario, como un cumpleaños: no tiene hora ni zona horaria.
 
 1. En la base es `DATE`, y en Drizzle `date(..., { mode: "string" })`. Viaja como `"YYYY-MM-DD"` de punta a punta.
@@ -309,6 +320,7 @@ Una fecha de gasto es una fecha de calendario, como un cumpleaños: no tiene hor
 7. Los tests de fechas corren con varias zonas horarias (`TZ=America/Argentina/Buenos_Aires`, `UTC`, `Pacific/Kiritimati`).
 
 ### Flujo de ramas
+
 ```
 main ──●──────────────────────────────────────────●  (merge final)
        │ tag v1-vanilla                          ↑
@@ -316,7 +328,9 @@ main ──●──────────────────────
                ↑     ↑     ↑     ↑
         feat/monorepo  feat/db  feat/auth  feat/expenses...
 ```
+
 Cada feature sale de `v2` en una rama `feat/*` y vuelve a `v2` con un PR. Al terminar, `v2` se mergea a `main`.
 
 ### Datos de la v1
+
 No se importan: eran datos de prueba.
