@@ -230,7 +230,7 @@ GET    /api/stats/compare?a=YYYY-MM&b=YYYY-MM # comparación por categoría
 
 ### Etapa 0 — Preparación
 
-- [ ] `git tag v1-vanilla` y push del tag.
+- [x] `git tag v1-vanilla` y push del tag.
 - [x] Crear la rama `v2`.
 - [x] Armar el monorepo con npm workspaces, `tsconfig.base.json`, ESLint y Prettier.
 - [x] Scaffold de `apps/web` (Vite + React + TS + Tailwind), `apps/api` (Express + TS) y `packages/shared`.
