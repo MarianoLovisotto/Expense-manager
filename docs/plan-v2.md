@@ -197,7 +197,7 @@ Reglas del modelo:
 - [x] **Moneda:** sin columna `currency` por ahora; todo en ARS.
 - [x] **Montos:** `numeric(12,2)`, no centavos.
 - [x] **Borrar una categoría con gastos:** ver sección 10.
-- [ ] **Tipo de UUID** para las claves primarias: `gen_random_uuid()` (v4) o `uuidv7()` (Postgres 18).
+- [x] **Tipo de UUID:** `uuidv7()` (Postgres 18). Ver sección 10.
 
 ## 6. Autenticación (Better Auth)
 
@@ -248,9 +248,9 @@ GET    /api/stats/compare?a=YYYY-MM&b=YYYY-MM # comparación por categoría
 
 - [x] Proyecto en Neon con branches `production` y `dev`. Variables de entorno (`.env` fuera del repo; `.env.example` commiteado).
 - [x] Borrar el código de la v1 de la rama `v2` (queda en el tag `v1-vanilla`).
-- [ ] Conexión con Drizzle y configuración de `drizzle.config.ts`.
-- [ ] Resolver las decisiones pendientes del modelo (sección 5).
-- [ ] Schema de las tablas de Better Auth (generado con su CLI). El handler y el middleware siguen en la Etapa 2.
+- [x] Conexión con Drizzle y configuración de `drizzle.config.ts`.
+- [x] Resolver las decisiones pendientes del modelo (sección 5).
+- [x] Schema de las tablas de Better Auth (generado con su CLI). El handler y el middleware siguen en la Etapa 2.
 - [ ] Schema de dominio + primera migración, aplicada en el branch `dev`.
 
 ### Etapa 2 — Auth
@@ -361,6 +361,24 @@ Cada feature sale de `v2` en una rama `feat/*` y vuelve a `v2` con un PR. Al ter
 - **Front:** un modal pide elegir la categoría destino, o crear una nueva en ese momento, y llama a `DELETE /api/categories/:id?moveTo=<id>`.
 - **Servicio:** en una transacción (driver `neon-serverless`) mueve los gastos y las reglas de `category_rules` a la categoría destino y después borra la original.
 - `category_rules.category_id` es `ON DELETE CASCADE`: una regla es solo una sugerencia de autocategorización, y no tiene sentido que impida borrar una categoría que ya no tiene gastos.
+
+### Claves primarias con UUIDv7
+
+Las tablas propias (`categories`, `expenses`) usan `DEFAULT uuidv7()`, nativo desde Postgres 18 (RFC 9562, 2024).
+
+- Un UUIDv7 empieza con un timestamp: los ids se generan en orden, cada insert va al final del índice de la clave primaria y el índice se mantiene compacto. Con UUIDv4 (aleatorio) cada insert cae en cualquier parte del índice.
+- Costo: el id revela cuándo se creó el registro. Para un gasto no es sensible, porque ya tiene su fecha.
+- Las tablas de Better Auth usan sus propios ids (`text`), generados por Better Auth.
+
+### Aislamiento entre usuarios en la base (claves foráneas compuestas)
+
+`expenses` y `category_rules` apuntan a `categories (id, user_id)`, no solo a `categories (id)`. Así **la base garantiza que un gasto o una regla solo pueden usar categorías del mismo usuario**, aunque un servicio se olvide de chequearlo. Es defensa en profundidad: la regla "toda consulta filtra por `user_id`" protege las lecturas, y esta, las escrituras. Requiere `UNIQUE (id, user_id)` en `categories`.
+
+### Generación del schema de Better Auth
+
+- El CLI de Better Auth ahora es el paquete `auth` (`@better-auth/cli` está deprecado). Se corre con `npm run auth:generate` y escribe `apps/api/src/db/schema/auth.ts`.
+- **Ese archivo no se edita a mano:** si se regenera, se pierden los cambios. Por eso sus timestamps quedan como `timestamp` (sin zona horaria) y los nuestros son `timestamptz`. No es un problema: Drizzle los guarda y los lee en UTC.
+- El adapter de Drizzle tiene `transaction: false` por defecto, así que funciona con `neon-http`, pero las operaciones del registro no son atómicas. En la Etapa 2 se decide si se le pasa una instancia `neon-serverless` con `transaction: true`.
 
 ### Orden de la Etapa 1
 
