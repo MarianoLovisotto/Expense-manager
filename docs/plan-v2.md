@@ -251,7 +251,7 @@ GET    /api/stats/compare?a=YYYY-MM&b=YYYY-MM # comparación por categoría
 - [x] Conexión con Drizzle y configuración de `drizzle.config.ts`.
 - [x] Resolver las decisiones pendientes del modelo (sección 5).
 - [x] Schema de las tablas de Better Auth (generado con su CLI). El handler y el middleware siguen en la Etapa 2.
-- [ ] Schema de dominio + primera migración, aplicada en el branch `dev`.
+- [x] Schema de dominio + primera migración, aplicada en el branch `dev`.
 
 ### Etapa 2 — Auth
 
