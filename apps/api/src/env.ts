@@ -7,6 +7,10 @@ const envSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   PORT: z.coerce.number().int().positive().default(3000),
   DATABASE_URL: z.url(),
+  // Firma las cookies y los tokens de Better Auth. Mínimo 32 caracteres aleatorios.
+  BETTER_AUTH_SECRET: z.string().min(32),
+  // Origen público desde el que el navegador llega a /api/auth: el del front, por el proxy o el rewrite.
+  BETTER_AUTH_URL: z.url(),
 });
 
 const parsed = envSchema.safeParse(process.env);
