@@ -9,8 +9,8 @@ import { ensureDefaultCategories } from "../services/categories";
 export const auth = betterAuth({
   baseURL: env.BETTER_AUTH_URL,
   secret: env.BETTER_AUTH_SECRET,
-  // Driver WebSocket + transaction: true → el registro (usuario, cuenta con la contraseña y
-  // sesión) es atómico: o se crea todo o no se crea nada.
+  // WebSocket driver + transaction: true → sign-up (user, account with the password and
+  // session) is atomic: either everything is created or nothing is.
   database: drizzleAdapter(txDb, { provider: "pg", schema, transaction: true }),
   emailAndPassword: {
     enabled: true,
@@ -20,14 +20,14 @@ export const auth = betterAuth({
   databaseHooks: {
     user: {
       create: {
-        // Corre DESPUÉS del commit del registro, fuera de la transacción (así funciona Better Auth).
-        // Si falla, no se propaga el error: el usuario ya existe y el registro fue exitoso.
-        // listCategories repara las categorías faltantes la próxima vez que se pidan.
+        // Runs AFTER the sign-up commit, outside the transaction (that's how Better Auth works).
+        // If it fails, the error is not propagated: the user already exists and sign-up succeeded.
+        // listCategories repairs missing categories the next time they are requested.
         after: async (user) => {
           try {
             await ensureDefaultCategories(user.id);
           } catch (error) {
-            console.error(`No se pudieron crear las categorías por defecto de ${user.id}`, error);
+            console.error(`Could not create default categories for user ${user.id}`, error);
           }
         },
       },

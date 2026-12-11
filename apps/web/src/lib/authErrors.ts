@@ -1,4 +1,4 @@
-// Traduce los códigos de error de Better Auth a mensajes para el usuario.
+// Maps Better Auth error codes to user-facing messages.
 const MESSAGES: Record<string, string> = {
   USER_ALREADY_EXISTS: "Ya existe una cuenta con ese email",
   USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL: "Ya existe una cuenta con ese email",

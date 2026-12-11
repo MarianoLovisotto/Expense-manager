@@ -20,7 +20,7 @@ export function RegisterPage() {
   } = useForm<SignUpInput>({ resolver: zodResolver(signUpSchema) });
 
   const onSubmit = handleSubmit(async ({ name, email, password }) => {
-    // Better Auth inicia la sesión automáticamente después del registro.
+    // Better Auth signs the user in automatically after sign-up.
     const { error } = await authClient.signUp.email({ name, email, password });
     if (error) {
       setError("root", { message: authErrorMessage(error) });

@@ -1,12 +1,12 @@
 import { defineConfig } from "drizzle-kit";
 
-// drizzle-kit corre fuera de la app, así que carga el .env por su cuenta.
+// drizzle-kit runs outside the app, so it loads .env on its own.
 process.loadEnvFile(".env");
 
-// Las migraciones usan la conexión directa (sin pooling): PgBouncer, en modo transacción,
-// puede romper operaciones que necesitan mantener la sesión, como los locks de una migración.
+// Migrations use the direct (unpooled) connection: PgBouncer in transaction mode can break
+// operations that need to keep the session, such as a migration's locks.
 const url = process.env.DATABASE_URL_UNPOOLED;
-if (!url) throw new Error("Falta DATABASE_URL_UNPOOLED en apps/api/.env");
+if (!url) throw new Error("Missing DATABASE_URL_UNPOOLED in apps/api/.env");
 
 export default defineConfig({
   dialect: "postgresql",

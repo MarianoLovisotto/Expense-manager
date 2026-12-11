@@ -1,23 +1,23 @@
 import { z } from "zod";
 
-// Valida las variables de entorno una sola vez, al arrancar.
-// Si falta alguna o tiene un formato inválido, la app no arranca (fail fast)
-// en lugar de fallar más tarde, en el primer request que la use.
+// Validates environment variables once, at startup.
+// If one is missing or malformed, the app does not start (fail fast)
+// instead of failing later, on the first request that uses it.
 const envSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   PORT: z.coerce.number().int().positive().default(3000),
   DATABASE_URL: z.url(),
-  // Firma las cookies y los tokens de Better Auth. Mínimo 32 caracteres aleatorios.
+  // Signs Better Auth cookies and tokens. At least 32 random characters.
   BETTER_AUTH_SECRET: z.string().min(32),
-  // Origen público desde el que el navegador llega a /api/auth: el del front, por el proxy o el rewrite.
+  // Public origin the browser uses to reach /api/auth: the front end's, via the proxy or the rewrite.
   BETTER_AUTH_URL: z.url(),
 });
 
 const parsed = envSchema.safeParse(process.env);
 
 if (!parsed.success) {
-  console.error("Variables de entorno inválidas:", z.flattenError(parsed.error).fieldErrors);
-  throw new Error("Variables de entorno inválidas");
+  console.error("Invalid environment variables:", z.flattenError(parsed.error).fieldErrors);
+  throw new Error("Invalid environment variables");
 }
 
 export const env = parsed.data;

@@ -14,8 +14,8 @@ import {
 } from "drizzle-orm/pg-core";
 import { user } from "./auth";
 
-// UUIDv7 (Postgres 18+): empieza con un timestamp, así que los ids se generan en orden
-// y el índice de la clave primaria se mantiene compacto. Ver docs/plan-v2.md, sección 10.
+// UUIDv7 (Postgres 18+): starts with a timestamp, so ids are generated in order
+// and the primary key index stays compact. See docs/plan-v2.md, section 10.
 const uuidV7PrimaryKey = () =>
   uuid("id")
     .primaryKey()
@@ -36,7 +36,7 @@ export const categories = pgTable(
   },
   (t) => [
     unique("categories_user_id_name_unique").on(t.userId, t.name),
-    // Lo exigen las claves foráneas compuestas de expenses y category_rules (ver más abajo).
+    // Required by the composite foreign keys in expenses and category_rules (see below).
     unique("categories_id_user_id_unique").on(t.id, t.userId),
   ],
 );
@@ -49,9 +49,9 @@ export const expenses = pgTable(
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
     description: text("description").notNull(),
-    // numeric y no float: exacto. Drizzle lo devuelve como string.
+    // numeric, not float: exact. Drizzle returns it as a string.
     amount: numeric("amount", { precision: 12, scale: 2 }).notNull(),
-    // Fecha de calendario, no instante: viaja como "YYYY-MM-DD" de punta a punta.
+    // Calendar date, not an instant: travels as "YYYY-MM-DD" end to end.
     date: date("date", { mode: "string" }).notNull(),
     categoryId: uuid("category_id").notNull(),
     createdAt: createdAt(),
@@ -62,8 +62,8 @@ export const expenses = pgTable(
   },
   (t) => [
     check("expenses_amount_positive", sql`${t.amount} > 0`),
-    // Clave foránea compuesta: el gasto solo puede apuntar a una categoría del MISMO usuario.
-    // La base garantiza el aislamiento entre usuarios aunque un servicio se olvide de chequearlo.
+    // Composite foreign key: an expense can only reference a category of the SAME user.
+    // The database enforces isolation between users even if a service forgets to check it.
     foreignKey({
       name: "expenses_category_fk",
       columns: [t.categoryId, t.userId],
@@ -74,7 +74,7 @@ export const expenses = pgTable(
   ],
 );
 
-// Ex knownExpenses de la v1: recuerda en qué categoría puso el usuario cada descripción.
+// Formerly knownExpenses in v1: remembers which category the user chose for each description.
 export const categoryRules = pgTable(
   "category_rules",
   {

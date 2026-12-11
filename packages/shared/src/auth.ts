@@ -1,6 +1,7 @@
 import { z } from "zod";
 
-// Fuente única de verdad: la usan el formulario del front y la configuración de Better Auth.
+// Single source of truth: used by the front-end form and the Better Auth config.
+// Validation messages are UI text, so they stay in Spanish.
 export const PASSWORD_MIN_LENGTH = 8;
 export const PASSWORD_MAX_LENGTH = 128;
 
