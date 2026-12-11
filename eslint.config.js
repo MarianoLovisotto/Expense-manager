@@ -11,6 +11,16 @@ export default defineConfig([
 
   js.configs.recommended,
   tseslint.configs.recommended,
+  {
+    rules: {
+      // Los parámetros y variables que empiezan con "_" se ignoran a propósito
+      // (por ejemplo, el `_next` que Express exige en los error handlers).
+      "@typescript-eslint/no-unused-vars": [
+        "error",
+        { argsIgnorePattern: "^_", varsIgnorePattern: "^_", caughtErrorsIgnorePattern: "^_" },
+      ],
+    },
+  },
 
   {
     files: ["apps/web/**/*.{ts,tsx}"],

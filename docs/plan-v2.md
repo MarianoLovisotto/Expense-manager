@@ -255,10 +255,10 @@ GET    /api/stats/compare?a=YYYY-MM&b=YYYY-MM # comparación por categoría
 
 ### Etapa 2 — Auth
 
-- [ ] Configurar Better Auth con el adapter de Drizzle (las tablas se generaron en la Etapa 1).
-- [ ] Crear las categorías por defecto del usuario al registrarse.
-- [ ] Montar el handler en Express y crear el middleware `requireAuth`.
-- [ ] Pantallas de registro y login en el front, rutas protegidas y logout.
+- [x] Configurar Better Auth con el adapter de Drizzle (las tablas se generaron en la Etapa 1), con transacciones vía `neon-serverless`.
+- [x] Crear las categorías por defecto del usuario al registrarse (hook + `ensureDefaultCategories`), y `GET /api/categories` con reparación.
+- [x] Montar el handler en Express y crear el middleware `requireAuth`, más un `errorHandler` con el formato uniforme de errores.
+- [x] Pantallas de registro y login en el front, rutas protegidas y logout.
 
 ### Etapa 3 — CRUD de gastos
 
@@ -275,7 +275,8 @@ GET    /api/stats/compare?a=YYYY-MM&b=YYYY-MM # comparación por categoría
 ### Etapa 5 — Calidad y deploy
 
 - [ ] Tests con Vitest: utils de `shared`, servicios del back y componentes clave. Estrategia de tests de la API **a definir**.
-- [ ] Deploy en Vercel (2 proyectos + rewrite `/api/*`).
+- [ ] Deploy en Vercel (2 proyectos + rewrite `/api/*`). Revisar el manejo del `Pool` de `neon-serverless` en las funciones (ver sección 10, "Registro atómico").
+- [ ] Configurar `BETTER_AUTH_URL` y `BETTER_AUTH_SECRET` de producción.
 - [ ] Migraciones aplicadas en el branch `production` de Neon.
 - [ ] Revisar qué rama toma Vercel como producción.
 - [ ] Merge de `v2` a `main` y volver a poner `main` como rama por defecto en GitHub.
@@ -379,6 +380,29 @@ Las tablas propias (`categories`, `expenses`) usan `DEFAULT uuidv7()`, nativo de
 - El CLI de Better Auth ahora es el paquete `auth` (`@better-auth/cli` está deprecado). Se corre con `npm run auth:generate` y escribe `apps/api/src/db/schema/auth.ts`.
 - **Ese archivo no se edita a mano:** si se regenera, se pierden los cambios. Por eso sus timestamps quedan como `timestamp` (sin zona horaria) y los nuestros son `timestamptz`. No es un problema: Drizzle los guarda y los lee en UTC.
 - El adapter de Drizzle tiene `transaction: false` por defecto, así que funciona con `neon-http`, pero las operaciones del registro no son atómicas. En la Etapa 2 se decide si se le pasa una instancia `neon-serverless` con `transaction: true`.
+
+### Registro atómico (Better Auth + `neon-serverless`)
+
+- El endpoint de registro de Better Auth crea el usuario, la cuenta (con el hash de la contraseña) y la sesión dentro de `runWithTransaction`. Con `transaction: false` esas escrituras se aplican una por una y no se pueden deshacer: si falla la segunda, queda un usuario sin contraseña que no puede entrar ni registrarse de nuevo.
+- **Decisión:** Better Auth usa una instancia de Drizzle con `drizzle-orm/neon-serverless` (`Pool` por WebSocket) y `transaction: true`. El registro nunca queda a medias.
+- El resto de la app sigue usando `neon-http` (`db`). La instancia con transacciones (`txDb`) se reserva para lo que necesita atomicidad.
+- Node 22 trae `WebSocket` global, así que el driver no necesita el paquete `ws`.
+- **Pendiente para el deploy:** el `Pool` vive a nivel de módulo. En Vercel hay que revisar cómo se reutilizan las conexiones entre invocaciones.
+
+### Categorías por defecto: hook + función idempotente
+
+- Los hooks `databaseHooks.*.after` de Better Auth corren **después del commit**, fuera de la transacción del registro (`queueAfterTransactionHook`). Por eso las categorías no pueden crearse en la misma transacción que el usuario usando un hook.
+- **Decisión:** el hook `user.create.after` llama a `ensureDefaultCategories(userId)`, que inserta con `ON CONFLICT DO NOTHING` y es idempotente. Si falla, el error se loguea y no se propaga, porque el registro ya fue exitoso. `GET /api/categories` la vuelve a llamar si el usuario no tiene categorías, así que **se repara sola**.
+- Alternativa descartada: un trigger `AFTER INSERT ON "user"` en Postgres. Es atómico, pero la lógica queda escondida en SQL y es más difícil de testear.
+- **Nombres por defecto, en español:** Comida, Transporte, Servicios, Entretenimiento, Otros.
+- Se ordenan por `id` y no por `created_at`: se insertan en una sola sentencia y comparten el mismo `created_at`, mientras que los UUIDv7 de una misma conexión son estrictamente crecientes.
+
+### Configuración de Better Auth
+
+- `BETTER_AUTH_URL` es el **origen del front** (en desarrollo, `http://localhost:5173`): el navegador llega a `/api/auth` por el proxy de Vite (en producción, por el rewrite de Vercel). Better Auth rechaza las peticiones de otros orígenes (`INVALID_ORIGIN`), lo que funciona como protección CSRF.
+- El handler se monta con `app.all("/api/auth/{*any}", toNodeHandler(auth))` (sintaxis de rutas de Express 5), antes de `express.json()`.
+- Contraseña: mínimo 8 caracteres (el valor por defecto de Better Auth). La verificación de email y la recuperación de contraseña quedan para más adelante: requieren un servicio de envío de mails.
+- Los endpoints de `/api/auth/*` responden errores con el formato propio de Better Auth (`{ message, code }`). El resto de la API usa `{ error: { code, message } }`.
 
 ### Orden de la Etapa 1
 
