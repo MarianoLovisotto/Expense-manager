@@ -290,11 +290,20 @@ GET    /api/stats/compare?a=YYYY-MM&b=YYYY-MM # comparación por categoría
 - [ ] Colores dinámicos por categoría.
 - [ ] Filtros personalizados, exportar datos, metas de gasto y alertas.
 
+### Etapa 7 — Internacionalización (i18n)
+
+- [ ] Elegir la librería (candidatas: react-i18next, FormatJS / react-intl, Lingui).
+- [ ] Extraer los textos de la interfaz (incluidos los mensajes de validación de `shared` y las traducciones de errores) a archivos de traducción.
+- [ ] Español como idioma base e inglés como segundo idioma, con selector de idioma.
+- [ ] Formatos de fecha y moneda según el idioma (`Intl`).
+- [ ] Definir qué pasa con los nombres de las categorías por defecto, que hoy se guardan en la base en español.
+
 ## 9. Temas todavía abiertos
 
 - Librería de gráficos.
 - Estrategia de tests de la API (por ejemplo, Supertest contra un branch de Neon de test).
 - Manejo de moneda.
+- Librería de i18n (Etapa 7).
 
 ## 10. Decisiones tomadas
 
@@ -411,6 +420,12 @@ El schema de dominio tiene claves foráneas a la tabla `"user"`, que es de Bette
 ### Seed
 
 Como las categorías son por usuario, no hay categorías globales que sembrar: se crean con una función al registrarse (Etapa 2). El usuario demo necesita Better Auth para guardar la contraseña con hash, así que pasa a la Etapa 6, junto con el acceso en un clic.
+
+### Idioma del proyecto
+
+- **Inglés:** commits, PRs, README, comentarios del código, logs, errores internos y `message` de los errores de la API. Motivos: consistencia, alcance del portfolio (lo puede leer cualquier reclutador) y convención del ecosistema.
+- **Español:** la interfaz (la app es para hispanohablantes) y los documentos internos (`docs/plan-v2.md`, `CLAUDE.md`).
+- El inglés como segundo idioma de la interfaz llega en la Etapa 7 (i18n).
 
 ### Datos de la v1
 
