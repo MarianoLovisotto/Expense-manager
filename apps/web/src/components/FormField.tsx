@@ -5,7 +5,7 @@ type FormFieldProps = React.InputHTMLAttributes<HTMLInputElement> & {
   error?: string | undefined;
 };
 
-// Input con label y mensaje de error accesibles (aria-invalid + aria-describedby).
+// Input with an accessible label and error message (aria-invalid + aria-describedby).
 export function FormField({ label, error, ...inputProps }: FormFieldProps) {
   const id = useId();
   const errorId = `${id}-error`;

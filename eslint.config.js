@@ -13,8 +13,8 @@ export default defineConfig([
   tseslint.configs.recommended,
   {
     rules: {
-      // Los parámetros y variables que empiezan con "_" se ignoran a propósito
-      // (por ejemplo, el `_next` que Express exige en los error handlers).
+      // Parameters and variables starting with "_" are intentionally unused
+      // (e.g. the `_next` that Express requires in error handlers).
       "@typescript-eslint/no-unused-vars": [
         "error",
         { argsIgnorePattern: "^_", varsIgnorePattern: "^_", caughtErrorsIgnorePattern: "^_" },
@@ -32,6 +32,6 @@ export default defineConfig([
     languageOptions: { globals: globals.node },
   },
 
-  // Siempre al final: desactiva las reglas de formato que maneja Prettier.
+  // Always last: turns off formatting rules that Prettier handles.
   prettier,
 ]);

@@ -1,7 +1,7 @@
 import { useNavigate } from "react-router";
 import { authClient } from "../lib/authClient";
 
-// Home provisoria: se reemplaza en la Etapa 3 por el calendario y los gastos.
+// Temporary home page: replaced in stage 3 by the calendar and expenses.
 export function HomePage() {
   const navigate = useNavigate();
   const { data: session } = authClient.useSession();

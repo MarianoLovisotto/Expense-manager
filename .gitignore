@@ -1,11 +1,11 @@
-# Dependencias
+# Dependencies
 node_modules/
 
 # Builds
 dist/
 coverage/
 
-# Variables de entorno (solo se commitea .env.example)
+# Environment variables (only .env.example is committed)
 .env
 .env.*
 !.env.example
@@ -13,6 +13,6 @@ coverage/
 # Vercel
 .vercel/
 
-# Logs y sistema
+# Logs and OS files
 *.log
 .DS_Store

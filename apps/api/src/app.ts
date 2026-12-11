@@ -5,13 +5,13 @@ import { auth } from "./auth";
 import { errorHandler, notFound } from "./middleware/errors";
 import { categoriesRouter } from "./routes/categories";
 
-// La app se arma acá, separada de index.ts (que solo escucha en un puerto),
-// para poder reutilizarla en los tests y en la función serverless de Vercel.
+// The app is built here, separate from index.ts (which only listens on a port),
+// so it can be reused in tests and in the Vercel serverless function.
 export function createApp() {
   const app = express();
 
-  // Better Auth va ANTES de express.json(): necesita leer el body crudo del request.
-  // "{*any}" es la sintaxis de Express 5 para "cualquier ruta debajo de /api/auth".
+  // Better Auth goes BEFORE express.json(): it needs to read the raw request body.
+  // "{*any}" is Express 5 syntax for "any path under /api/auth".
   app.all("/api/auth/{*any}", toNodeHandler(auth));
 
   app.use(express.json());

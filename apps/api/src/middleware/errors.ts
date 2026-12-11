@@ -1,6 +1,6 @@
 import type { ErrorRequestHandler, RequestHandler } from "express";
 
-// Error con status HTTP y código propio. Todos los errores de la API salen con el formato
+// Error with an HTTP status and an app-specific code. Every API error is sent as
 // { error: { code, message } }.
 export class HttpError extends Error {
   readonly status: number;
@@ -14,19 +14,17 @@ export class HttpError extends Error {
 }
 
 export const notFound: RequestHandler = (req, res) => {
-  res
-    .status(404)
-    .json({ error: { code: "NOT_FOUND", message: `No existe ${req.method} ${req.originalUrl}` } });
+  res.status(404).json({
+    error: { code: "NOT_FOUND", message: `Route not found: ${req.method} ${req.originalUrl}` },
+  });
 };
 
-// Express 5 manda acá también los errores de handlers async (promesas rechazadas).
+// Express 5 also forwards errors from async handlers (rejected promises) here.
 export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
   if (err instanceof HttpError) {
     res.status(err.status).json({ error: { code: err.code, message: err.message } });
     return;
   }
   console.error(err);
-  res
-    .status(500)
-    .json({ error: { code: "INTERNAL_ERROR", message: "Error interno del servidor" } });
+  res.status(500).json({ error: { code: "INTERNAL_ERROR", message: "Internal server error" } });
 };
