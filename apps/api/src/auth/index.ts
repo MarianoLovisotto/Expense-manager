@@ -1,4 +1,5 @@
 import { drizzleAdapter } from "@better-auth/drizzle-adapter";
+import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "@expense-manager/shared";
 import { betterAuth } from "better-auth";
 import { txDb } from "../db";
 import * as schema from "../db/schema";
@@ -11,7 +12,11 @@ export const auth = betterAuth({
   // Driver WebSocket + transaction: true → el registro (usuario, cuenta con la contraseña y
   // sesión) es atómico: o se crea todo o no se crea nada.
   database: drizzleAdapter(txDb, { provider: "pg", schema, transaction: true }),
-  emailAndPassword: { enabled: true },
+  emailAndPassword: {
+    enabled: true,
+    minPasswordLength: PASSWORD_MIN_LENGTH,
+    maxPasswordLength: PASSWORD_MAX_LENGTH,
+  },
   databaseHooks: {
     user: {
       create: {
