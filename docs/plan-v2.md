@@ -258,7 +258,7 @@ GET    /api/stats/compare?a=YYYY-MM&b=YYYY-MM # comparación por categoría
 - [x] Configurar Better Auth con el adapter de Drizzle (las tablas se generaron en la Etapa 1), con transacciones vía `neon-serverless`.
 - [x] Crear las categorías por defecto del usuario al registrarse (hook + `ensureDefaultCategories`), y `GET /api/categories` con reparación.
 - [x] Montar el handler en Express y crear el middleware `requireAuth`, más un `errorHandler` con el formato uniforme de errores.
-- [ ] Pantallas de registro y login en el front, rutas protegidas y logout.
+- [x] Pantallas de registro y login en el front, rutas protegidas y logout.
 
 ### Etapa 3 — CRUD de gastos
 
