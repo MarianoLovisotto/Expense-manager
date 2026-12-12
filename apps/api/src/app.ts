@@ -4,6 +4,8 @@ import express from "express";
 import { auth } from "./auth";
 import { errorHandler, notFound } from "./middleware/errors";
 import { categoriesRouter } from "./routes/categories";
+import { categoryRulesRouter } from "./routes/categoryRules";
+import { expensesRouter } from "./routes/expenses";
 
 // The app is built here, separate from index.ts (which only listens on a port),
 // so it can be reused in tests and in the Vercel serverless function.
@@ -22,6 +24,8 @@ export function createApp() {
   });
 
   app.use("/api/categories", categoriesRouter);
+  app.use("/api/category-rules", categoryRulesRouter);
+  app.use("/api/expenses", expensesRouter);
 
   app.use("/api", notFound);
   app.use(errorHandler);
