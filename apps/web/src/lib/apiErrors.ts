@@ -1,0 +1,23 @@
+import { ApiRequestError } from "./apiClient";
+
+// Maps our API's error codes to user-facing messages. The API's `message` is for developers.
+const MESSAGES: Record<string, string> = {
+  UNAUTHORIZED: "Tu sesión expiró. Volvé a iniciar sesión.",
+  VALIDATION_ERROR: "Revisá los datos ingresados.",
+  CATEGORY_NOT_FOUND: "La categoría ya no existe. Actualizá la página.",
+  CATEGORY_NAME_TAKEN: "Ya tenés una categoría con ese nombre",
+  CATEGORY_PROTECTED: "La categoría comodín no se puede eliminar",
+  CATEGORY_HAS_EXPENSES: "La categoría tiene gastos. Elegí a dónde moverlos.",
+  INVALID_MOVE_TARGET: "Elegí otra categoría destino",
+};
+
+const FALLBACK_MESSAGE = "No se pudo completar la operación. Probá de nuevo.";
+
+export function apiErrorMessage(error: unknown): string {
+  if (error instanceof ApiRequestError) return MESSAGES[error.code] ?? FALLBACK_MESSAGE;
+  return FALLBACK_MESSAGE;
+}
+
+export function isApiError(error: unknown, code: string): error is ApiRequestError {
+  return error instanceof ApiRequestError && error.code === code;
+}

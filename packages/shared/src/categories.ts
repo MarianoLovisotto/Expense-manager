@@ -22,5 +22,9 @@ export const categorySchema = z.object({
   isFallback: z.boolean(),
 });
 
+// `details` of the 409 CATEGORY_HAS_EXPENSES error.
+export const categoryHasExpensesDetailsSchema = z.object({ expenseCount: z.number().int() });
+
 export type CategoryInput = z.infer<typeof categoryInputSchema>;
 export type Category = z.infer<typeof categorySchema>;
+export type CategoryHasExpensesDetails = z.infer<typeof categoryHasExpensesDetailsSchema>;

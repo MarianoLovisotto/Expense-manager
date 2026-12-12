@@ -1,3 +1,4 @@
+import type { CategoryHasExpensesDetails } from "@expense-manager/shared";
 import { and, asc, eq } from "drizzle-orm";
 import { db, txDb } from "../db";
 import { getPgError, PG_ERROR } from "../db/errors";
@@ -123,7 +124,7 @@ export async function deleteCategory(userId: string, id: string, moveTo?: string
         409,
         "CATEGORY_HAS_EXPENSES",
         "The category has expenses; choose a category to move them to",
-        { expenseCount },
+        { expenseCount } satisfies CategoryHasExpensesDetails,
       );
     }
     return;
