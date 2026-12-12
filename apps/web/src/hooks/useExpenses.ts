@@ -13,6 +13,7 @@ import {
   fetchMonthExpenses,
   updateExpense,
 } from "../api/expenses";
+import { statsKeys } from "./useStats";
 
 // Hierarchical keys: invalidating ["expenses"] covers every month at once.
 export const expenseKeys = {
@@ -42,13 +43,14 @@ export function useCategoryRules() {
 
 /**
  * After any change to expenses, every month is invalidated (editing the date can move an expense
- * to another month) and so are the rules (choosing a category updates them). Only the queries on
+ * to another month), and so are the rules (choosing a category updates them) and the stats. Only the queries on
  * screen are refetched right away; the rest are refetched when they're used again.
  */
 export function invalidateExpenseData(queryClient: QueryClient) {
   return Promise.all([
     queryClient.invalidateQueries({ queryKey: expenseKeys.all }),
     queryClient.invalidateQueries({ queryKey: categoryRuleKeys.all }),
+    queryClient.invalidateQueries({ queryKey: statsKeys.all }),
   ]);
 }
 

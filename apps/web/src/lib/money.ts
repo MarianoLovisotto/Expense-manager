@@ -15,11 +15,32 @@ export function formatAmount(amount: string) {
  * screen (one day's expenses); statistics are computed in SQL.
  */
 export function sumAmounts(amounts: string[]) {
-  const cents = amounts.reduce((total, amount) => {
-    const [integer = "0", fraction = ""] = amount.split(".");
-    return total + BigInt(integer) * 100n + BigInt(fraction.padEnd(2, "0"));
-  }, 0n);
-  return `${cents / 100n}.${String(cents % 100n).padStart(2, "0")}`;
+  return fromCents(amounts.reduce((total, amount) => total + toCents(amount), 0n));
+}
+
+/** Exact b - a, e.g. the difference between two months' totals. */
+export function subtractAmounts(b: string, a: string) {
+  return fromCents(toCents(b) - toCents(a));
+}
+
+/** "+$ 250,00", "-$ 250,00" or "$ 0,00": an explicit sign for differences. */
+export function formatSignedAmount(amount: string) {
+  const cents = toCents(amount);
+  return cents > 0n ? `+${formatAmount(amount)}` : formatAmount(amount);
+}
+
+function toCents(amount: string) {
+  const negative = amount.startsWith("-");
+  const [integer = "0", fraction = ""] = amount.replace("-", "").split(".");
+  // Postgres may return more than 2 decimals (e.g. "0.000"); amounts never have more than cents.
+  const cents = BigInt(integer) * 100n + BigInt(fraction.slice(0, 2).padEnd(2, "0"));
+  return negative ? -cents : cents;
+}
+
+function fromCents(cents: bigint) {
+  const sign = cents < 0n ? "-" : "";
+  const abs = cents < 0n ? -cents : cents;
+  return `${sign}${abs / 100n}.${String(abs % 100n).padStart(2, "0")}`;
 }
 
 /**
