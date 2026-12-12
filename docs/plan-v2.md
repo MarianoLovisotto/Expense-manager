@@ -272,8 +272,8 @@ GET    /api/stats/compare?a=YYYY-MM&b=YYYY-MM # comparación por categoría
 
 **Gastos (PR `feat/expenses`):**
 
-- [ ] Esquemas Zod en `shared` (`expenseCreateSchema`, `expenseUpdateSchema`, etc.).
-- [ ] Endpoints de gastos con autocategorización por `category_rules` y `GET /api/category-rules`.
+- [x] Esquemas Zod en `shared` (`expenseCreateSchema`, `expenseUpdateSchema`, etc.).
+- [x] Endpoints de gastos con autocategorización por `category_rules` y `GET /api/category-rules`.
 - [ ] Home en React: calendario, selector de mes y año, lista del día, formulario.
 - [ ] Hooks de TanStack Query con invalidación después de crear, editar o borrar.
 
@@ -307,6 +307,10 @@ GET    /api/stats/compare?a=YYYY-MM&b=YYYY-MM # comparación por categoría
 - [ ] Español como idioma base e inglés como segundo idioma, con selector de idioma.
 - [ ] Formatos de fecha y moneda según el idioma (`Intl`).
 - [ ] Definir qué pasa con los nombres de las categorías por defecto, que hoy se guardan en la base en español.
+
+### Después de la Etapa 7
+
+- [ ] Preferencia del usuario para el día de inicio de la semana (lunes o domingo). Cambia a la vez el calendario y el resumen semanal. Ver sección 10, "La semana empieza el lunes".
 
 ## 9. Temas todavía abiertos
 
@@ -407,6 +411,23 @@ El plan proponía un middleware `validate`. Se implementó como función: `parse
 ### Errores de Postgres traducidos
 
 Las reglas viven en la base y la API las traduce: `getPgError` lee el `code` y la `constraint` del error (Drizzle lo envuelve en `cause`). Por ejemplo, `23505` sobre `categories_user_id_lower_name_unique` → `409 CATEGORY_NAME_TAKEN`, y `23001` → `409 CATEGORY_HAS_EXPENSES`.
+
+### Gastos en la API
+
+- **El monto viaja como string** (`"1500.50"`) y nunca pasa por `number`: un regex valida hasta 10 enteros y 2 decimales (el límite de `numeric(12,2)`), y Postgres recibe el texto exacto. El "mayor a 0" se chequea sin convertir: los únicos strings válidos sin un dígito del 1 al 9 son los ceros. La coma del formato argentino la traduce el formulario antes de enviar.
+- **Sin categoría, se resuelve dentro del mismo INSERT:** `COALESCE(regla, comodín)` con dos subconsultas, sin una ventana entre buscar e insertar. Si el usuario no tiene comodín (el hook del registro falló), se crean sus categorías por defecto y se reintenta una vez. Sin categoría no se guarda regla: el usuario no eligió nada.
+- **Batch o transacción:** al crear con categoría, el gasto y la regla van en un `db.batch` (`neon-http`, un request, atómico) porque las dos sentencias se conocen de antemano. Al cambiar la categoría de un gasto, la regla necesita la descripción guardada, que puede no venir en el `PATCH`: la segunda sentencia depende del resultado de la primera, así que se usa una transacción interactiva (`txDb`).
+- **`normalizeDescription` vive en `shared`:** la usan la API al guardar reglas y el front al buscarlas. Pasa a minúsculas, hace `trim` y une los espacios repetidos.
+- **Categoría inexistente o de otro usuario:** la misma respuesta (`400 INVALID_CATEGORY`), detectada por la clave foránea compuesta. La API no revela ids ajenos.
+- **Listado:** `?date=` o `?month=` (exactamente uno). El mes se filtra con el rango semiabierto de `monthRange` (`>= 2026-03-01 AND < 2026-04-01`).
+
+### La semana empieza el lunes
+
+- **Motivos:** es lo que define CLDR para `es-AR` (el estándar de locales que usan los navegadores y los calendarios de los celulares; el domingo primero es una tradición de los calendarios de papel). Además deja el fin de semana en una misma fila del calendario y en una misma semana del resumen, y coincide con `date_trunc('week')` de Postgres (semana ISO).
+- **Un solo lugar:** una constante `WEEK_START` en `shared` (`1` = lunes, `7` = domingo, como `isodow`). La usan el calendario y la API, que la pasa como parámetro al SQL. Nada escribe "lunes" de forma fija.
+- **En SQL, con un parámetro:** `date - ((extract(isodow from date)::int - :firstDay + 7) % 7)` da el inicio de la semana para cualquier día de inicio. Con `1` equivale a `date_trunc('week', date)`.
+- **Sin impacto en los datos:** las semanas no se guardan, se calculan al consultar. Cambiar el día de inicio no requiere migración.
+- **Más adelante:** la constante pasa a ser una preferencia del usuario (ver "Después de la Etapa 7"), y el valor por defecto puede salir del idioma con `Intl.Locale(...).getWeekInfo()`.
 
 ### Front: datos del servidor con TanStack Query
 
