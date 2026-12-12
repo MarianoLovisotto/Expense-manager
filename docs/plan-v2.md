@@ -284,7 +284,8 @@ GET    /api/stats/compare?a=YYYY-MM&b=YYYY-MM # comparación por categoría
 
 ### Etapa 5 — Calidad y deploy
 
-- [ ] Tests con Vitest: utils de `shared`, servicios del back y componentes clave. Estrategia de tests de la API **a definir**.
+- [ ] Tests con Vitest: utils de `shared` (en tres zonas horarias), la API con Supertest contra el branch `test` de Neon y componentes clave con React Testing Library + MSW.
+- [ ] CI con GitHub Actions: formato, lint, typecheck, build y tests en cada push y PR.
 - [ ] Deploy en Vercel (2 proyectos + rewrite `/api/*`). Revisar el manejo del `Pool` de `neon-serverless` en las funciones (ver sección 10, "Registro atómico").
 - [ ] Configurar `BETTER_AUTH_URL` y `BETTER_AUTH_SECRET` de producción.
 - [ ] Migraciones aplicadas en el branch `production` de Neon.
@@ -316,7 +317,6 @@ GET    /api/stats/compare?a=YYYY-MM&b=YYYY-MM # comparación por categoría
 
 ## 9. Temas todavía abiertos
 
-- Estrategia de tests de la API (por ejemplo, Supertest contra un branch de Neon de test).
 - Manejo de moneda.
 - Librería de i18n (Etapa 7).
 
@@ -442,6 +442,18 @@ Las reglas viven en la base y la API las traduce: `getPgError` lee el `code` y l
 - **Mes más bajo, solo entre meses completos:** el mes en curso sería casi siempre el más bajo solo por no haber terminado. El más alto sí puede ser el mes en curso.
 - **Valores exactos:** montos, promedios y porcentajes salen de Postgres como texto (`"32.2580645161290323"`) y se redondean al mostrarlos.
 - **Portadas de la v1:** `getTotalPerMonth`, `getCategorySummary`, `getTopCategory` (la primera del desglose), `getHighestExpense`, `getDailyAverage` (ahora sobre días calendario), `getWeeklySummary`, `getHighestWeek`, `getYearlySummary` y `getComparisonData`. `getMonthlyHistory` no necesita endpoint propio: es `GET /api/expenses?month=`.
+
+### Tests
+
+- **Vitest con un solo archivo de configuración y cinco proyectos:** `shared` tres veces (Buenos Aires, UTC y Kiritimati), `web` y `api`. `npm test` corre todo; `npm run test:unit` corre lo que no necesita base.
+- **Zonas horarias desde la configuración** (`env: { TZ }`), no desde la terminal: Git Bash en Windows descarta una variable `TZ` con barra. El primer test de `shared` comprueba que la zona se aplicó; sin ese chequeo, las tres corridas podrían usar la zona de la máquina y pasar igual.
+- **API: Supertest contra un branch `test` de Neon.** Los tests usan la app real (`createApp()`, sin levantar un puerto) y prueban lo mismo que corre en producción: drivers de Neon, `db.batch`, transacciones, Postgres 18 y las restricciones de la base.
+  - **Alternativas descartadas:** PGlite (Postgres en memoria; su driver de Drizzle no tiene `db.batch`, así que la atomicidad de gastos y estadísticas quedaría sin probar), Docker con Testcontainers (los drivers de Neon necesitan un proxy HTTP extra) y mocks de la base (no prueban el SQL, que es donde está la lógica).
+  - Cada test crea sus propios usuarios con emails únicos y los borra al final (en cascada): los tests no dependen entre sí ni de datos existentes.
+  - Antes de correr, un `globalSetup` aplica las migraciones commiteadas al branch `test`, así su schema siempre coincide con el código. Solo ese branch se migra solo; `dev` y `production` se siguen migrando a mano.
+  - La configuración sale de `apps/api/.env.test` (fuera de git), nunca de `.env`, para no tocar `dev` por error. En CI viene de los secretos del repo.
+- **Front: React Testing Library + MSW.** MSW intercepta los `fetch` a nivel de red, así que los tests pasan por el `apiFetch` real y por la validación con Zod. Cualquier request sin un handler hace fallar el test (`onUnhandledFrame: "error"`). jsdom no implementa `showModal()` del `<dialog>`: el setup agrega una versión mínima.
+- **CI con GitHub Actions** en cada push a `v2`/`main` y en cada PR: formato, lint, typecheck, build y tests. El secreto de Better Auth se genera en cada corrida (solo firma sesiones de prueba); las URLs del branch `test` son secretos del repo.
 
 ### Mediana: descartada por ahora
 
