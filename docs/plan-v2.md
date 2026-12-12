@@ -101,6 +101,7 @@ index.html, style.css
 
 - **Vercel**, con dos proyectos apuntando al mismo repo (Root Directory `apps/web` y `apps/api`).
 - **Rewrite en el front:** `/api/*` → API, para que front y back compartan dominio y la cookie de sesión funcione sin pelear con `SameSite=None` ni con CORS con credenciales.
+- **Producción:** front en `https://expense-manager-web-rosy.vercel.app` y API en `https://expense-manager-api-jade.vercel.app`. Ver sección 10, "Deploy en Vercel".
 
 ### Por qué este stack (resumen de decisiones)
 
@@ -286,10 +287,11 @@ GET    /api/stats/compare?a=YYYY-MM&b=YYYY-MM # comparación por categoría
 
 - [x] Tests con Vitest: utils de `shared` (en tres zonas horarias), la API con Supertest contra el branch `test` de Neon y componentes clave con React Testing Library + MSW.
 - [x] CI con GitHub Actions: formato, lint, typecheck, build y tests en cada push y PR.
-- [ ] Deploy en Vercel (2 proyectos + rewrite `/api/*`). El `Pool` de las transacciones pasa a `pg` con `attachDatabasePool` (ver sección 10, "Drivers de Neon").
-- [ ] Configurar `BETTER_AUTH_URL` y `BETTER_AUTH_SECRET` de producción.
-- [ ] Migraciones aplicadas en el branch `production` de Neon.
-- [ ] Revisar qué rama toma Vercel como producción.
+- [x] Deploy en Vercel (2 proyectos + rewrite `/api/*`). El `Pool` de las transacciones pasa a `pg` con `attachDatabasePool` (ver sección 10, "Drivers de Neon" y "Deploy en Vercel").
+- [x] Configurar `BETTER_AUTH_URL` y `BETTER_AUTH_SECRET` de producción.
+- [x] Migraciones aplicadas en el branch `production` de Neon.
+- [x] Revisar qué rama toma Vercel como producción: `main`.
+- [ ] Diseño mobile (PR `feat/mobile`): barra de navegación fija abajo en el celular, márgenes responsivos y gráficos con más ancho útil (eje Y más angosto, menos padding).
 - [ ] Merge de `v2` a `main` y volver a poner `main` como rama por defecto en GitHub.
 - [ ] README de la v2 que explique la arquitectura, las decisiones y cómo correrla, y que mencione la v1 (tag `v1-vanilla`).
 
@@ -340,6 +342,22 @@ Al registrarse, cada usuario recibe sus propias categorías por defecto (food, t
 - `db` sigue en `neon-http`: `db.batch` (estadísticas y creación de gastos) existe solo en ese driver.
 - El pool escucha el evento `error`: si se corta una conexión ociosa (por ejemplo, cuando Neon escala a cero), `pg` lo emite en el pool y, sin un listener, Node terminaría el proceso.
 - Las URLs usan `sslmode=verify-full`, que es lo que `pg` aplica hoy con `require` (verifica el certificado y el host). Escribirlo explícito evita que `pg` 9 baje la seguridad cuando `require` pase a la semántica de libpq (cifra sin verificar el certificado).
+
+### Deploy en Vercel
+
+- **Dos proyectos** sobre el mismo repo: `expense-manager-api` (Root Directory `apps/api`, preset Express) y `expense-manager-web` (`apps/web`, preset Vite). Los dos con "Include files outside the root directory" (el build necesita `packages/shared`) y Node 22, igual que el CI (`engines` en cada `package.json`; Vercel usa Node 26 por defecto).
+- **Rama de producción: `main`.** `v2` y las `feat/*` generan previews. Hasta el merge final, la producción se despliega a mano desde la rama de trabajo, con `target: production` explícito.
+- **Ojo:** un deploy creado por la API de Vercel sin `target` salió como producción aunque el proyecto rastrea `main`. Los deploys de Git y los creados desde el panel sí respetan la rama de producción.
+- **Variables por entorno**, cargadas a mano en el panel (nunca pasan por el chat ni por el repo):
+  - **Preview** de la API: `DATABASE_URL` del branch `dev` de Neon, un `BETTER_AUTH_SECRET` propio y `BETTER_AUTH_URL` provisoria.
+  - **Production** de la API: `DATABASE_URL` del branch `production`, otro `BETTER_AUTH_SECRET` y `BETTER_AUTH_URL` = dominio del front (`https://expense-manager-web-rosy.vercel.app`).
+  - El front no necesita variables: llama a `/api` con rutas relativas.
+  - Los previews nunca tocan datos reales, y un secreto filtrado de Preview no sirve para firmar sesiones de producción.
+- **`apps/web/vercel.json`:** rewrite de `/api/:path*` al dominio de producción de la API, el header `x-vercel-enable-rewrite-caching: 0` (desde 2026 Vercel puede cachear las respuestas de un rewrite externo; las de la API son de cada usuario) y el fallback de la SPA a `/index.html` para el ruteo del cliente. La regla de `/api` va primero: Vercel aplica la primera que coincide.
+- **Previews del front:** sirven para ver la interfaz, pero no para iniciar sesión. El rewrite apunta a la API de producción (los previews de la API están protegidos con el login de Vercel), y Better Auth rechaza un origen que no es su `BETTER_AUTH_URL`. Alternativas descartadas: un rewrite por entorno o saltear la protección de los previews, más complejidad sin beneficio real para este proyecto.
+- **Validación de variables al arrancar:** en el primer deploy de producción, `BETTER_AUTH_URL` tenía un valor inválido. `env.ts` frenó la app al iniciar con `{ BETTER_AUTH_URL: ['Invalid URL'] }` en el log (solo el nombre, nunca el valor), en vez de fallar más tarde con un error confuso.
+- **Sin `X-Powered-By`:** la API no anuncia que usa Express.
+- **Migraciones de producción:** se aplican a mano con `npm run db:migrate`, pasando la URL directa del branch `production` solo a esa ejecución (`read -rs`, sin tocar `.env` y sin que quede en el historial). `process.loadEnvFile` no pisa una variable que ya existe en la terminal.
 
 ### ESM nativo de Node en la API y en `shared`
 
