@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { isoDateSchema, yearMonthSchema } from "./dates";
+import { isoDateSchema, yearMonthSchema } from "./dates.js";
 
 export const EXPENSE_DESCRIPTION_MAX_LENGTH = 100;
 

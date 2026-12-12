@@ -6,12 +6,12 @@ import {
   type ExpenseUpdateInput,
 } from "@expense-manager/shared";
 import { and, asc, eq, gte, lt, sql } from "drizzle-orm";
-import { db, txDb } from "../db";
-import { getPgError, PG_ERROR } from "../db/errors";
-import { categories, categoryRules, expenses } from "../db/schema";
-import { HttpError } from "../middleware/errors";
-import { ensureDefaultCategories } from "./categories";
-import { ruleUpsert } from "./categoryRules";
+import { db, txDb } from "../db/index.js";
+import { getPgError, PG_ERROR } from "../db/errors.js";
+import { categories, categoryRules, expenses } from "../db/schema/index.js";
+import { HttpError } from "../middleware/errors.js";
+import { ensureDefaultCategories } from "./categories.js";
+import { ruleUpsert } from "./categoryRules.js";
 
 const expenseColumns = {
   id: expenses.id,
@@ -146,7 +146,7 @@ export async function updateExpense(userId: string, id: string, patch: ExpenseUp
     // Choosing a category is an explicit choice, so the rule is updated too. The rule needs the
     // expense's description, which may not be in the patch, so it's taken from the updated row:
     // the second statement depends on the first one's result, and that needs an interactive
-    // transaction (the WebSocket driver), not a batch.
+    // transaction (the node-postgres pool), not a batch.
     return await txDb.transaction(async (tx) => {
       const [expense] = await tx
         .update(expenses)

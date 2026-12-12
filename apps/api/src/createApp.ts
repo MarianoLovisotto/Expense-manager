@@ -1,17 +1,20 @@
 import type { HealthResponse } from "@expense-manager/shared";
 import { toNodeHandler } from "better-auth/node";
 import express from "express";
-import { auth } from "./auth";
-import { errorHandler, notFound } from "./middleware/errors";
-import { categoriesRouter } from "./routes/categories";
-import { categoryRulesRouter } from "./routes/categoryRules";
-import { expensesRouter } from "./routes/expenses";
-import { statsRouter } from "./routes/stats";
+import { auth } from "./auth/index.js";
+import { errorHandler, notFound } from "./middleware/errors.js";
+import { categoriesRouter } from "./routes/categories.js";
+import { categoryRulesRouter } from "./routes/categoryRules.js";
+import { expensesRouter } from "./routes/expenses.js";
+import { statsRouter } from "./routes/stats.js";
 
-// The app is built here, separate from index.ts (which only listens on a port),
-// so it can be reused in tests and in the Vercel serverless function.
+// The app is built here, separate from index.ts (the entrypoint), so tests can create it without
+// listening on a port. This file must not be named app.ts: Vercel looks for the Express entrypoint
+// in src/app before src/index, and this module has no default export.
 export function createApp() {
   const app = express();
+  // Don't advertise the framework in every response (X-Powered-By: Express).
+  app.disable("x-powered-by");
 
   // Better Auth goes BEFORE express.json(): it needs to read the raw request body.
   // "{*any}" is Express 5 syntax for "any path under /api/auth".

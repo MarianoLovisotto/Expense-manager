@@ -5,7 +5,7 @@ import {
   expenseListQuerySchema,
   expenseUpdateSchema,
   normalizeDescription,
-} from "./expenses";
+} from "./expenses.js";
 
 describe("amountSchema", () => {
   it.each(["1", "1500", "1500.5", "1500.50", "0.01", " 25 ", "9999999999.99"])(

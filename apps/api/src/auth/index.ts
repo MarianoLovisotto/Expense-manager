@@ -1,15 +1,15 @@
 import { drizzleAdapter } from "@better-auth/drizzle-adapter";
 import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "@expense-manager/shared";
 import { betterAuth } from "better-auth";
-import { txDb } from "../db";
-import * as schema from "../db/schema";
-import { env } from "../env";
-import { ensureDefaultCategories } from "../services/categories";
+import { txDb } from "../db/index.js";
+import * as schema from "../db/schema/index.js";
+import { env } from "../env.js";
+import { ensureDefaultCategories } from "../services/categories.js";
 
 export const auth = betterAuth({
   baseURL: env.BETTER_AUTH_URL,
   secret: env.BETTER_AUTH_SECRET,
-  // WebSocket driver + transaction: true → sign-up (user, account with the password and
+  // TCP pool (node-postgres) + transaction: true → sign-up (user, account with the password and
   // session) is atomic: either everything is created or nothing is.
   database: drizzleAdapter(txDb, { provider: "pg", schema, transaction: true }),
   emailAndPassword: {

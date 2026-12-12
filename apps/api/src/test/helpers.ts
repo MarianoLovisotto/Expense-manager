@@ -2,9 +2,9 @@ import { inArray } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import request from "supertest";
 import { afterAll, expect } from "vitest";
-import { createApp } from "../app";
-import { db } from "../db";
-import { user } from "../db/schema";
+import { createApp } from "../createApp.js";
+import { db } from "../db/index.js";
+import { user } from "../db/schema/index.js";
 
 // The same Express app that runs in production, in memory: no port, no running server.
 export const app = createApp();

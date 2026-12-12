@@ -95,12 +95,13 @@ index.html, style.css
 - **PostgreSQL en Neon**, plan gratis: 1 GB por proyecto y escala a cero tras 5 minutos sin uso, pero se reactiva en milisegundos y nunca queda pausada.
 - **Branches de Neon:** `production` (producción; Neon lo llama así, no `main`) y `dev` (desarrollo local). Las migraciones se prueban primero en `dev`.
 - **Variables de entorno** (en `apps/api/.env`): `DATABASE_URL` (con pooling, host con `-pooler`) para la app y `DATABASE_URL_UNPOOLED` (directa) para `drizzle-kit`. Son los mismos nombres que usa la integración de Neon con Vercel.
-- **Driver:** `drizzle-orm/neon-http` para las funciones serverless. Si hace falta una transacción interactiva, se usa el `Pool` por WebSocket (`drizzle-orm/neon-serverless`).
+- **Drivers:** `drizzle-orm/neon-http` para casi todas las consultas (incluido `db.batch`). Si hace falta una transacción interactiva, se usa un `Pool` TCP de `pg` (`drizzle-orm/node-postgres`). Ver sección 10, "Drivers de Neon".
 
 ### Deploy
 
 - **Vercel**, con dos proyectos apuntando al mismo repo (Root Directory `apps/web` y `apps/api`).
 - **Rewrite en el front:** `/api/*` → API, para que front y back compartan dominio y la cookie de sesión funcione sin pelear con `SameSite=None` ni con CORS con credenciales.
+- **Producción:** front en `https://expense-manager-web-rosy.vercel.app` y API en `https://expense-manager-api-jade.vercel.app`. Ver sección 10, "Deploy en Vercel".
 
 ### Por qué este stack (resumen de decisiones)
 
@@ -257,7 +258,7 @@ GET    /api/stats/compare?a=YYYY-MM&b=YYYY-MM # comparación por categoría
 
 ### Etapa 2 — Auth
 
-- [x] Configurar Better Auth con el adapter de Drizzle (las tablas se generaron en la Etapa 1), con transacciones vía `neon-serverless`.
+- [x] Configurar Better Auth con el adapter de Drizzle (las tablas se generaron en la Etapa 1), con transacciones (primero con `neon-serverless`; desde el deploy, con `node-postgres`).
 - [x] Crear las categorías por defecto del usuario al registrarse (hook + `ensureDefaultCategories`), y `GET /api/categories` con reparación.
 - [x] Montar el handler en Express y crear el middleware `requireAuth`, más un `errorHandler` con el formato uniforme de errores.
 - [x] Pantallas de registro y login en el front, rutas protegidas y logout.
@@ -284,12 +285,13 @@ GET    /api/stats/compare?a=YYYY-MM&b=YYYY-MM # comparación por categoría
 
 ### Etapa 5 — Calidad y deploy
 
-- [ ] Tests con Vitest: utils de `shared` (en tres zonas horarias), la API con Supertest contra el branch `test` de Neon y componentes clave con React Testing Library + MSW.
-- [ ] CI con GitHub Actions: formato, lint, typecheck, build y tests en cada push y PR.
-- [ ] Deploy en Vercel (2 proyectos + rewrite `/api/*`). Revisar el manejo del `Pool` de `neon-serverless` en las funciones (ver sección 10, "Registro atómico").
-- [ ] Configurar `BETTER_AUTH_URL` y `BETTER_AUTH_SECRET` de producción.
-- [ ] Migraciones aplicadas en el branch `production` de Neon.
-- [ ] Revisar qué rama toma Vercel como producción.
+- [x] Tests con Vitest: utils de `shared` (en tres zonas horarias), la API con Supertest contra el branch `test` de Neon y componentes clave con React Testing Library + MSW.
+- [x] CI con GitHub Actions: formato, lint, typecheck, build y tests en cada push y PR.
+- [x] Deploy en Vercel (2 proyectos + rewrite `/api/*`). El `Pool` de las transacciones pasa a `pg` con `attachDatabasePool` (ver sección 10, "Drivers de Neon" y "Deploy en Vercel").
+- [x] Configurar `BETTER_AUTH_URL` y `BETTER_AUTH_SECRET` de producción.
+- [x] Migraciones aplicadas en el branch `production` de Neon.
+- [x] Revisar qué rama toma Vercel como producción: `main`.
+- [ ] Diseño mobile (PR `feat/mobile`): barra de navegación fija abajo en el celular, márgenes responsivos y gráficos con más ancho útil (eje Y más angosto, menos padding).
 - [ ] Merge de `v2` a `main` y volver a poner `main` como rama por defecto en GitHub.
 - [ ] README de la v2 que explique la arquitectura, las decisiones y cómo correrla, y que mencione la v1 (tag `v1-vanilla`).
 
@@ -335,7 +337,37 @@ Al registrarse, cada usuario recibe sus propias categorías por defecto (food, t
 
 - `drizzle-orm/neon-http` para las consultas de la app: cada consulta es un request HTTP, ideal para serverless.
 - `neon-http` no soporta **transacciones interactivas** (`BEGIN`, consultas con lógica en el medio, `COMMIT`), porque no mantiene una conexión abierta. Solo ofrece `db.batch([...])`, que es atómico pero no interactivo.
-- Si Better Auth (u otra parte) necesita transacciones, se le pasa una instancia con `drizzle-orm/neon-serverless` (Pool por WebSocket).
+- Las transacciones interactivas (registro de Better Auth, borrar una categoría moviendo sus gastos, cambiar la categoría de un gasto) usan `txDb`: un `Pool` TCP de `pg` con `drizzle-orm/node-postgres`.
+- **Por qué `pg` y no el `Pool` por WebSocket de `neon-serverless`** (lo que se usó hasta el deploy): Vercel corre la API con **Fluid compute**, donde una instancia atiende varios requests a la vez y conserva el estado del módulo entre invocaciones. Para ese modelo, Neon recomienda un pool TCP estándar, y Vercel ofrece `attachDatabasePool` (`@vercel/functions`), que cierra los clientes ociosos antes de suspender la instancia para que no queden conexiones colgadas. Su documentación nombra `pg`; el `Pool` de Neon no figura, y probarlo era un riesgo innecesario. Fuera de Vercel, `attachDatabasePool` no hace nada.
+- `db` sigue en `neon-http`: `db.batch` (estadísticas y creación de gastos) existe solo en ese driver.
+- El pool escucha el evento `error`: si se corta una conexión ociosa (por ejemplo, cuando Neon escala a cero), `pg` lo emite en el pool y, sin un listener, Node terminaría el proceso.
+- Las URLs usan `sslmode=verify-full`, que es lo que `pg` aplica hoy con `require` (verifica el certificado y el host). Escribirlo explícito evita que `pg` 9 baje la seguridad cuando `require` pase a la semántica de libpq (cifra sin verificar el certificado).
+
+### Deploy en Vercel
+
+- **Dos proyectos** sobre el mismo repo: `expense-manager-api` (Root Directory `apps/api`, preset Express) y `expense-manager-web` (`apps/web`, preset Vite). Los dos con "Include files outside the root directory" (el build necesita `packages/shared`) y Node 22, igual que el CI (`engines` en cada `package.json`; Vercel usa Node 26 por defecto).
+- **Rama de producción: `main`.** `v2` y las `feat/*` generan previews. Hasta el merge final, la producción se despliega a mano desde la rama de trabajo, con `target: production` explícito.
+- **Ojo:** un deploy creado por la API de Vercel sin `target` salió como producción aunque el proyecto rastrea `main`. Los deploys de Git y los creados desde el panel sí respetan la rama de producción.
+- **Variables por entorno**, cargadas a mano en el panel (nunca pasan por el chat ni por el repo):
+  - **Preview** de la API: `DATABASE_URL` del branch `dev` de Neon, un `BETTER_AUTH_SECRET` propio y `BETTER_AUTH_URL` provisoria.
+  - **Production** de la API: `DATABASE_URL` del branch `production`, otro `BETTER_AUTH_SECRET` y `BETTER_AUTH_URL` = dominio del front (`https://expense-manager-web-rosy.vercel.app`).
+  - El front no necesita variables: llama a `/api` con rutas relativas.
+  - Los previews nunca tocan datos reales, y un secreto filtrado de Preview no sirve para firmar sesiones de producción.
+- **`apps/web/vercel.json`:** rewrite de `/api/:path*` al dominio de producción de la API, el header `x-vercel-enable-rewrite-caching: 0` (desde 2026 Vercel puede cachear las respuestas de un rewrite externo; las de la API son de cada usuario) y el fallback de la SPA a `/index.html` para el ruteo del cliente. La regla de `/api` va primero: Vercel aplica la primera que coincide.
+- **Previews del front:** sirven para ver la interfaz, pero no para iniciar sesión. El rewrite apunta a la API de producción (los previews de la API están protegidos con el login de Vercel), y Better Auth rechaza un origen que no es su `BETTER_AUTH_URL`. Alternativas descartadas: un rewrite por entorno o saltear la protección de los previews, más complejidad sin beneficio real para este proyecto.
+- **Validación de variables al arrancar:** en el primer deploy de producción, `BETTER_AUTH_URL` tenía un valor inválido. `env.ts` frenó la app al iniciar con `{ BETTER_AUTH_URL: ['Invalid URL'] }` en el log (solo el nombre, nunca el valor), en vez de fallar más tarde con un error confuso.
+- **Sin `X-Powered-By`:** la API no anuncia que usa Express.
+- **Migraciones de producción:** se aplican a mano con `npm run db:migrate`, pasando la URL directa del branch `production` solo a esa ejecución (`read -rs`, sin tocar `.env` y sin que quede en el historial). `process.loadEnvFile` no pisa una variable que ya existe en la terminal.
+
+### ESM nativo de Node en la API y en `shared`
+
+- **El problema:** Vercel transpila cada `.ts` de la API a `.js` por separado, sin empaquetar, y Node resuelve los `import` en runtime. En ESM, Node no completa extensiones (`./env`) ni entra a carpetas (`./auth` → `./auth/index.js`). En local no se veía porque `tsx`, Vite y Vitest resuelven esas rutas solos. El primer deploy de preview falló con `ERR_UNSUPPORTED_DIR_IMPORT`.
+- **Decisión:** `module` y `moduleResolution` en `NodeNext` para `apps/api` y `packages/shared`, con extensiones `.js` explícitas en los imports relativos (`./auth/index.js`). TypeScript las exige, así que un import mal escrito falla en el typecheck y en el CI, no en producción. El front sigue con `Bundler`, porque lo empaqueta Vite.
+- **`shared` se compila** a `dist/` con `tsc` (`tsconfig.build.json`): Node no importa `.ts` desde un paquete. El build de la API (`npm run build`) lo compila antes del deploy.
+- **`exports` condicionales en `shared`:** `source` y `types` apuntan a `src/index.ts`, y `default` a `dist/index.js`. Vite, Vitest y `tsx` (`--conditions=source`) usan la condición `source` y leen el código fuente, así que en desarrollo y en los tests no hace falta compilar nada ni hay riesgo de probar un build viejo. Node en producción no conoce `source` y usa `dist/`.
+- **Alternativa descartada:** empaquetar la API con esbuild en un solo archivo. No requería tocar los imports, pero sumaba una herramienta de build, y la detección de Express de Vercel no documenta cómo apuntarla a un archivo generado.
+- **Entrypoint:** Vercel busca la app de Express en `src/app`, `src/index` y `src/server`, en ese orden, y el archivo elegido tiene que exportarla por defecto. Por eso el módulo que arma la app se llama `createApp.ts` (exporta la función, sin default) y el entrypoint es `src/index.ts`, que exporta la app y solo escucha un puerto fuera de Vercel. Además, Vercel solo acepta un entrypoint cuyo texto contenga un import de `"express"` (lo busca con una expresión regular en el código de `@vercel/express`), así que `src/index.ts` importa el tipo `Express` para tipar la app que exporta.
+- **Verificación local de lo mismo que corre en Vercel:** transpilar la API con `tsc` y correrla con `node` (sin `tsx`).
 
 ### Promedios: sobre días calendario
 
@@ -384,7 +416,7 @@ Cada feature sale de `v2` en una rama `feat/*` y vuelve a `v2` con un PR. Al ter
 - **Base:** `expenses.category_id` es `ON DELETE RESTRICT`: la base nunca deja gastos huérfanos.
 - **API:** `DELETE /api/categories/:id` sobre una categoría con gastos responde `409` con código `CATEGORY_HAS_EXPENSES` y la cantidad de gastos. La API no cuenta antes de borrar: intenta el `DELETE` y, si la base lo rechaza (`23001`), cuenta para el mensaje. Así no hay una ventana entre "contar" y "borrar" en la que se cuele un gasto nuevo.
 - **Front:** un modal pide elegir la categoría destino, o crear una nueva en ese momento, y llama a `DELETE /api/categories/:id?moveTo=<id>`.
-- **Servicio:** en una transacción (driver `neon-serverless`) mueve los gastos y las reglas de `category_rules` a la categoría destino y después borra la original.
+- **Servicio:** en una transacción (`txDb`) mueve los gastos y las reglas de `category_rules` a la categoría destino y después borra la original.
 - `category_rules.category_id` es `ON DELETE CASCADE`: una regla es solo una sugerencia de autocategorización, y no tiene sentido que impida borrar una categoría que ya no tiene gastos.
 
 ### Categoría comodín (`is_fallback`)
@@ -515,13 +547,12 @@ Las tablas propias (`categories`, `expenses`) usan `DEFAULT uuidv7()`, nativo de
 - **Ese archivo no se edita a mano:** si se regenera, se pierden los cambios. Por eso sus timestamps quedan como `timestamp` (sin zona horaria) y los nuestros son `timestamptz`. No es un problema: Drizzle los guarda y los lee en UTC.
 - El adapter de Drizzle tiene `transaction: false` por defecto, así que funciona con `neon-http`, pero las operaciones del registro no son atómicas. En la Etapa 2 se decide si se le pasa una instancia `neon-serverless` con `transaction: true`.
 
-### Registro atómico (Better Auth + `neon-serverless`)
+### Registro atómico (Better Auth + transacciones)
 
 - El endpoint de registro de Better Auth crea el usuario, la cuenta (con el hash de la contraseña) y la sesión dentro de `runWithTransaction`. Con `transaction: false` esas escrituras se aplican una por una y no se pueden deshacer: si falla la segunda, queda un usuario sin contraseña que no puede entrar ni registrarse de nuevo.
-- **Decisión:** Better Auth usa una instancia de Drizzle con `drizzle-orm/neon-serverless` (`Pool` por WebSocket) y `transaction: true`. El registro nunca queda a medias.
+- **Decisión:** Better Auth usa la instancia de Drizzle con transacciones (`txDb`) y `transaction: true`. El registro nunca queda a medias.
 - El resto de la app sigue usando `neon-http` (`db`). La instancia con transacciones (`txDb`) se reserva para lo que necesita atomicidad.
-- Node 22 trae `WebSocket` global, así que el driver no necesita el paquete `ws`.
-- **Pendiente para el deploy:** el `Pool` vive a nivel de módulo. En Vercel hay que revisar cómo se reutilizan las conexiones entre invocaciones.
+- `txDb` usó primero `neon-serverless` (`Pool` por WebSocket) y para el deploy pasó a `pg`: ver "Drivers de Neon".
 
 ### Categorías por defecto: hook + función idempotente
 

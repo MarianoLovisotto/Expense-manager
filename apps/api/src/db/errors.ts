@@ -10,7 +10,7 @@ export const PG_ERROR = {
 type PgErrorInfo = { code: string | undefined; constraint: string | undefined };
 
 // Drizzle wraps driver errors in DrizzleQueryError, with the original one in `cause`.
-// Both Neon drivers expose the Postgres `code` and the violated `constraint` name.
+// Both drivers (neon-http and node-postgres) expose the Postgres `code` and the violated `constraint` name.
 export function getPgError(error: unknown): PgErrorInfo {
   const source = error instanceof Error && error.cause ? error.cause : error;
   const { code, constraint } = (source ?? {}) as { code?: unknown; constraint?: unknown };

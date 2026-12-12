@@ -10,8 +10,8 @@ import {
   type YearlyStatsQuery,
 } from "@expense-manager/shared";
 import { and, asc, desc, eq, gte, lt, or, sql } from "drizzle-orm";
-import { db } from "../db";
-import { categories, expenses } from "../db/schema";
+import { db } from "../db/index.js";
+import { categories, expenses } from "../db/schema/index.js";
 
 /*
  * Statistics are computed in Postgres (GROUP BY, window functions, generate_series), never by

@@ -11,7 +11,7 @@ import {
   monthsInPeriod,
   todayLocal,
   yearMonthSchema,
-} from "./dates";
+} from "./dates.js";
 
 // shared has no Node types (it must not depend on Node); tests only need to read TZ.
 declare const process: { env: Record<string, string | undefined> };

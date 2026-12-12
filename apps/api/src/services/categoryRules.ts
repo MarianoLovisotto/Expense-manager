@@ -1,7 +1,7 @@
 import { normalizeDescription } from "@expense-manager/shared";
 import { eq } from "drizzle-orm";
-import { db } from "../db";
-import { categoryRules } from "../db/schema";
+import { db } from "../db/index.js";
+import { categoryRules } from "../db/schema/index.js";
 
 export function listCategoryRules(userId: string) {
   return db

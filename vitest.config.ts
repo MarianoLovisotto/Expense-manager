@@ -1,3 +1,4 @@
+import { defaultClientConditions, defaultServerConditions } from "vite";
 import { defineConfig } from "vitest/config";
 
 // Date code is tested in three time zones: a negative offset (where the users are), UTC (where
@@ -5,10 +6,19 @@ import { defineConfig } from "vitest/config";
 // See docs/plan-v2.md, section 10 ("Fechas").
 const TIME_ZONES = ["America/Argentina/Buenos_Aires", "UTC", "Pacific/Kiritimati"];
 
+// "source" makes @expense-manager/shared resolve to its TypeScript source instead of the compiled
+// dist/, so tests never run against a stale build. Client conditions apply to jsdom, server
+// conditions to Node.
+const sourceFirst = {
+  resolve: { conditions: ["source", ...defaultClientConditions] },
+  ssr: { resolve: { conditions: ["source", ...defaultServerConditions] } },
+};
+
 export default defineConfig({
   test: {
     projects: [
       ...TIME_ZONES.map((timeZone) => ({
+        ...sourceFirst,
         test: {
           name: `shared (${timeZone})`,
           include: ["packages/shared/src/**/*.test.ts"],
@@ -18,6 +28,7 @@ export default defineConfig({
         },
       })),
       {
+        ...sourceFirst,
         test: {
           name: "web",
           include: ["apps/web/src/**/*.test.{ts,tsx}"],
@@ -27,6 +38,7 @@ export default defineConfig({
         },
       },
       {
+        ...sourceFirst,
         test: {
           name: "api",
           include: ["apps/api/src/**/*.test.ts"],
