@@ -9,6 +9,8 @@ const MESSAGES: Record<string, string> = {
   CATEGORY_PROTECTED: "La categoría comodín no se puede eliminar",
   CATEGORY_HAS_EXPENSES: "La categoría tiene gastos. Elegí a dónde moverlos.",
   INVALID_MOVE_TARGET: "Elegí otra categoría destino",
+  EXPENSE_NOT_FOUND: "El gasto ya no existe. Actualizá la página.",
+  INVALID_CATEGORY: "La categoría elegida ya no existe. Elegí otra.",
 };
 
 const FALLBACK_MESSAGE = "No se pudo completar la operación. Probá de nuevo.";
