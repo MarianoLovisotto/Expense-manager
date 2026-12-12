@@ -279,8 +279,8 @@ GET    /api/stats/compare?a=YYYY-MM&b=YYYY-MM # comparación por categoría
 
 ### Etapa 4 — Estadísticas y resúmenes
 
-- [ ] Portar las funciones de `expensesService.js` a consultas SQL (ver tabla de la sección 2).
-- [ ] Páginas de estadísticas y resúmenes. La librería de gráficos está **a definir**.
+- [x] Portar las funciones de `expensesService.js` a consultas SQL (ver tabla de la sección 2).
+- [ ] Páginas de estadísticas y resúmenes, con Recharts (cargada aparte con `React.lazy`).
 
 ### Etapa 5 — Calidad y deploy
 
@@ -314,7 +314,6 @@ GET    /api/stats/compare?a=YYYY-MM&b=YYYY-MM # comparación por categoría
 
 ## 9. Temas todavía abiertos
 
-- Librería de gráficos.
 - Estrategia de tests de la API (por ejemplo, Supertest contra un branch de Neon de test).
 - Manejo de moneda.
 - Librería de i18n (Etapa 7).
@@ -430,6 +429,29 @@ Las reglas viven en la base y la API las traduce: `getPgError` lee el `code` y l
 - **Editar manda solo lo que cambió.** Sobre todo `categoryId`: mandarlo siempre volvería a guardar la categoría de ese gasto como regla y pisaría una elección más nueva hecha en otro gasto.
 - **Campo de fecha nativo** (`<input type="date">`): su valor siempre es `YYYY-MM-DD`, pero el navegador lo muestra según su idioma (`dd/mm/aaaa` en español, `mm/dd/aaaa` en inglés de EE.UU.). Se deja así a propósito: respeta la preferencia de cada usuario y en el celular abre el selector del sistema. Las fechas que muestra la app se formatean con `Intl` en `es-AR`.
 - **Preselección de la categoría:** al escribir la descripción se busca la regla en el navegador (o se elige la comodín). Si el usuario elige una categoría a mano, escribir ya no la cambia.
+
+### Estadísticas en SQL
+
+- **Endpoints:** `/api/stats/monthly?month=&today=`, `/weekly?month=`, `/yearly?year=&today=` y `/compare?a=&b=`. El `today` lo manda el cliente y define los días o meses del período para los promedios (`daysInPeriod` y `monthsInPeriod` en `shared`).
+- **Un `db.batch` por endpoint:** todas las consultas viajan en un request HTTP y corren en una transacción, así que leen la misma foto de los datos (el total y el desglose siempre cierran).
+- **`generate_series` + `LEFT JOIN`:** los días, semanas y meses sin gastos aparecen con total `0.00`, sin huecos en los gráficos.
+- **Semanas en SQL:** los días se agrupan por el inicio de su semana (fórmula con `WEEK_START`); `min`/`max` dan el rango recortado al mes y `count(*)` su largo. La semana más alta sale de `row_number()` (en un empate, la primera).
+- **Porcentajes con una función de ventana** (`sum(...) over ()`) y **comparación con `FILTER (WHERE ...)`**: dos sumas en una sola pasada.
+- **Mes más bajo, solo entre meses completos:** el mes en curso sería casi siempre el más bajo solo por no haber terminado. El más alto sí puede ser el mes en curso.
+- **Valores exactos:** montos, promedios y porcentajes salen de Postgres como texto (`"32.2580645161290323"`) y se redondean al mostrarlos.
+- **Portadas de la v1:** `getTotalPerMonth`, `getCategorySummary`, `getTopCategory` (la primera del desglose), `getHighestExpense`, `getDailyAverage` (ahora sobre días calendario), `getWeeklySummary`, `getHighestWeek`, `getYearlySummary` y `getComparisonData`. `getMonthlyHistory` no necesita endpoint propio: es `GET /api/expenses?month=`.
+
+### Gráficos: Recharts
+
+- **Recharts 3:** componentes JSX que dibujan SVG (`<BarChart><Bar dataKey="total" /></BarChart>`). Encaja con la forma de trabajar en React, alcanza para barras, tortas y líneas (tendencias de la Etapa 6) y es la librería de gráficos más usada en React.
+- **Alternativas descartadas:** Chart.js (canvas y configuración por objeto; más liviana, pero los gráficos no son elementos del DOM), Nivo (más pesada y todavía en 0.x), visx (piezas de bajo nivel: cada gráfico se arma a mano) y ECharts (enorme para lo que hace falta).
+- **Costo:** pesa alrededor de 100 kB gzip. La página de estadísticas se carga aparte con `React.lazy`, así que quien entra a la home no la descarga.
+
+### Resumen semanal: semanas recortadas al mes
+
+- Las semanas van de lunes a domingo (`WEEK_START`) y **se recortan en los bordes del mes**: marzo de 2026 (empieza un domingo) queda 1/3, 2–8, 9–15, 16–22, 23–29 y 30–31.
+- Cada semana muestra su rango, su total y su **promedio diario** (total / días de esa semana dentro del mes), que permite comparar semanas de distinto largo. "La semana más alta" se decide por el total.
+- **Alternativa descartada:** semanas completas aunque se pasen de mes. Serían todas iguales, pero el resumen de un mes incluiría gastos de los meses vecinos y se perdería el sentido de calendario: sería comparar los 365 días del año en fracciones arbitrarias.
 
 ### La semana empieza el lunes
 
