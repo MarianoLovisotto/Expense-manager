@@ -13,6 +13,8 @@ import { statsRouter } from "./routes/stats.js";
 // in src/app before src/index, and this module has no default export.
 export function createApp() {
   const app = express();
+  // Don't advertise the framework in every response (X-Powered-By: Express).
+  app.disable("x-powered-by");
 
   // Better Auth goes BEFORE express.json(): it needs to read the raw request body.
   // "{*any}" is Express 5 syntax for "any path under /api/auth".
