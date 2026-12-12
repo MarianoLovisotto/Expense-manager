@@ -341,6 +341,15 @@ Al registrarse, cada usuario recibe sus propias categorías por defecto (food, t
 - El pool escucha el evento `error`: si se corta una conexión ociosa (por ejemplo, cuando Neon escala a cero), `pg` lo emite en el pool y, sin un listener, Node terminaría el proceso.
 - Las URLs usan `sslmode=verify-full`, que es lo que `pg` aplica hoy con `require` (verifica el certificado y el host). Escribirlo explícito evita que `pg` 9 baje la seguridad cuando `require` pase a la semántica de libpq (cifra sin verificar el certificado).
 
+### ESM nativo de Node en la API y en `shared`
+
+- **El problema:** Vercel transpila cada `.ts` de la API a `.js` por separado, sin empaquetar, y Node resuelve los `import` en runtime. En ESM, Node no completa extensiones (`./env`) ni entra a carpetas (`./auth` → `./auth/index.js`). En local no se veía porque `tsx`, Vite y Vitest resuelven esas rutas solos. El primer deploy de preview falló con `ERR_UNSUPPORTED_DIR_IMPORT`.
+- **Decisión:** `module` y `moduleResolution` en `NodeNext` para `apps/api` y `packages/shared`, con extensiones `.js` explícitas en los imports relativos (`./auth/index.js`). TypeScript las exige, así que un import mal escrito falla en el typecheck y en el CI, no en producción. El front sigue con `Bundler`, porque lo empaqueta Vite.
+- **`shared` se compila** a `dist/` con `tsc` (`tsconfig.build.json`): Node no importa `.ts` desde un paquete. El build de la API (`npm run build`) lo compila antes del deploy.
+- **`exports` condicionales en `shared`:** `source` y `types` apuntan a `src/index.ts`, y `default` a `dist/index.js`. Vite, Vitest y `tsx` (`--conditions=source`) usan la condición `source` y leen el código fuente, así que en desarrollo y en los tests no hace falta compilar nada ni hay riesgo de probar un build viejo. Node en producción no conoce `source` y usa `dist/`.
+- **Alternativa descartada:** empaquetar la API con esbuild en un solo archivo. No requería tocar los imports, pero sumaba una herramienta de build, y la detección de Express de Vercel no documenta cómo apuntarla a un archivo generado.
+- **Verificación local de lo mismo que corre en Vercel:** transpilar la API con `tsc` y correrla con `node` (sin `tsx`).
+
 ### Promedios: sobre días calendario
 
 La v1 calculaba el promedio diario como `total / días con gastos`. Ese número sube cuanto menos días se gasta (gastar $30.000 en un solo día da "$30.000 por día") y no permite comparar meses. En la v2:
