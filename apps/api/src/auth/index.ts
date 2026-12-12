@@ -1,10 +1,10 @@
 import { drizzleAdapter } from "@better-auth/drizzle-adapter";
 import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "@expense-manager/shared";
 import { betterAuth } from "better-auth";
-import { txDb } from "../db";
-import * as schema from "../db/schema";
-import { env } from "../env";
-import { ensureDefaultCategories } from "../services/categories";
+import { txDb } from "../db/index.js";
+import * as schema from "../db/schema/index.js";
+import { env } from "../env.js";
+import { ensureDefaultCategories } from "../services/categories.js";
 
 export const auth = betterAuth({
   baseURL: env.BETTER_AUTH_URL,

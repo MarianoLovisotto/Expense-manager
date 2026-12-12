@@ -1,6 +1,6 @@
 import { Router } from "express";
-import { getSessionUser, requireAuth } from "../middleware/requireAuth";
-import { listCategoryRules } from "../services/categoryRules";
+import { getSessionUser, requireAuth } from "../middleware/requireAuth.js";
+import { listCategoryRules } from "../services/categoryRules.js";
 
 export const categoryRulesRouter = Router();
 

@@ -1,12 +1,12 @@
 import type { HealthResponse } from "@expense-manager/shared";
 import { toNodeHandler } from "better-auth/node";
 import express from "express";
-import { auth } from "./auth";
-import { errorHandler, notFound } from "./middleware/errors";
-import { categoriesRouter } from "./routes/categories";
-import { categoryRulesRouter } from "./routes/categoryRules";
-import { expensesRouter } from "./routes/expenses";
-import { statsRouter } from "./routes/stats";
+import { auth } from "./auth/index.js";
+import { errorHandler, notFound } from "./middleware/errors.js";
+import { categoriesRouter } from "./routes/categories.js";
+import { categoryRulesRouter } from "./routes/categoryRules.js";
+import { expensesRouter } from "./routes/expenses.js";
+import { statsRouter } from "./routes/stats.js";
 
 // The app is built here, separate from index.ts (which only listens on a port),
 // so it can be reused in tests and in the Vercel serverless function.

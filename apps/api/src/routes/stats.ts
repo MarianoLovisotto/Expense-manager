@@ -5,14 +5,14 @@ import {
   yearlyStatsQuerySchema,
 } from "@expense-manager/shared";
 import { Router } from "express";
-import { parseOrThrow } from "../lib/validate";
-import { getSessionUser, requireAuth } from "../middleware/requireAuth";
+import { parseOrThrow } from "../lib/validate.js";
+import { getSessionUser, requireAuth } from "../middleware/requireAuth.js";
 import {
   getCompareStats,
   getMonthlyStats,
   getWeeklyStats,
   getYearlyStats,
-} from "../services/stats";
+} from "../services/stats.js";
 
 export const statsRouter = Router();
 

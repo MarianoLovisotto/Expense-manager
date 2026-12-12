@@ -2,7 +2,7 @@ import { neon } from "@neondatabase/serverless";
 import { drizzle } from "drizzle-orm/neon-http";
 import { migrate } from "drizzle-orm/neon-http/migrator";
 import { fileURLToPath } from "node:url";
-import { loadTestEnv } from "./loadTestEnv";
+import { loadTestEnv } from "./loadTestEnv.js";
 
 /**
  * Runs once before the API tests: applies the committed migrations to the `test` branch, so its

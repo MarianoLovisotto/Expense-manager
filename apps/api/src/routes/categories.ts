@@ -1,13 +1,13 @@
 import { categoryInputSchema, deleteCategoryQuerySchema } from "@expense-manager/shared";
 import { Router } from "express";
-import { idParamsSchema, parseOrThrow } from "../lib/validate";
-import { getSessionUser, requireAuth } from "../middleware/requireAuth";
+import { idParamsSchema, parseOrThrow } from "../lib/validate.js";
+import { getSessionUser, requireAuth } from "../middleware/requireAuth.js";
 import {
   createCategory,
   deleteCategory,
   listCategories,
   renameCategory,
-} from "../services/categories";
+} from "../services/categories.js";
 
 export const categoriesRouter = Router();
 

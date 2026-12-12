@@ -3,8 +3,8 @@ import { attachDatabasePool } from "@vercel/functions";
 import { drizzle as drizzleHttp } from "drizzle-orm/neon-http";
 import { drizzle as drizzlePg } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
-import { env } from "../env";
-import * as schema from "./schema";
+import { env } from "../env.js";
+import * as schema from "./schema/index.js";
 
 // HTTP driver: each query is an independent HTTP request, with no open connection.
 // The app uses it for almost everything, including db.batch (atomic, non-interactive).

@@ -4,9 +4,9 @@ import {
   expenseUpdateSchema,
 } from "@expense-manager/shared";
 import { Router } from "express";
-import { idParamsSchema, parseOrThrow } from "../lib/validate";
-import { getSessionUser, requireAuth } from "../middleware/requireAuth";
-import { createExpense, deleteExpense, listExpenses, updateExpense } from "../services/expenses";
+import { idParamsSchema, parseOrThrow } from "../lib/validate.js";
+import { getSessionUser, requireAuth } from "../middleware/requireAuth.js";
+import { createExpense, deleteExpense, listExpenses, updateExpense } from "../services/expenses.js";
 
 export const expensesRouter = Router();
 

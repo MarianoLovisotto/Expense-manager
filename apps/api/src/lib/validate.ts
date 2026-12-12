@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { HttpError } from "../middleware/errors";
+import { HttpError } from "../middleware/errors.js";
 
 // Validates request data (body, params or query) and returns it typed.
 // A helper instead of a middleware: in Express 5 `req.query` is read-only, and a middleware

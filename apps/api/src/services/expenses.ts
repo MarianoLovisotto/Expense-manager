@@ -6,12 +6,12 @@ import {
   type ExpenseUpdateInput,
 } from "@expense-manager/shared";
 import { and, asc, eq, gte, lt, sql } from "drizzle-orm";
-import { db, txDb } from "../db";
-import { getPgError, PG_ERROR } from "../db/errors";
-import { categories, categoryRules, expenses } from "../db/schema";
-import { HttpError } from "../middleware/errors";
-import { ensureDefaultCategories } from "./categories";
-import { ruleUpsert } from "./categoryRules";
+import { db, txDb } from "../db/index.js";
+import { getPgError, PG_ERROR } from "../db/errors.js";
+import { categories, categoryRules, expenses } from "../db/schema/index.js";
+import { HttpError } from "../middleware/errors.js";
+import { ensureDefaultCategories } from "./categories.js";
+import { ruleUpsert } from "./categoryRules.js";
 
 const expenseColumns = {
   id: expenses.id,

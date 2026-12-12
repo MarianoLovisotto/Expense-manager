@@ -1,6 +1,10 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
+    // The API runs directly on Node (Vercel transpiles each file and does not bundle), so imports
+    // follow Node's ESM rules: explicit ".js" extensions and no directory imports.
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
     "types": ["node"]
   },
   "include": ["src", "drizzle.config.ts"]

@@ -14,7 +14,7 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
-import { user } from "./auth";
+import { user } from "./auth.js";
 
 // UUIDv7 (Postgres 18+): starts with a timestamp, so ids are generated in order
 // and the primary key index stays compact. See docs/plan-v2.md, section 10.

@@ -1,9 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
-import { db } from "../db";
-import { categories } from "../db/schema";
-import { anonymous, categoriesOf, createTestUser, type TestUser } from "../test/helpers";
+import { db } from "../db/index.js";
+import { categories } from "../db/schema/index.js";
+import { anonymous, categoriesOf, createTestUser, type TestUser } from "../test/helpers.js";
 
 let me: TestUser;
 let ids: Awaited<ReturnType<typeof categoriesOf>>;

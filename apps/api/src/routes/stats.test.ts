@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { anonymous, categoriesOf, createTestUser, type TestUser } from "../test/helpers";
+import { anonymous, categoriesOf, createTestUser, type TestUser } from "../test/helpers.js";
 
 // Hand-built data with known expected values. Every test only reads, so it's loaded once.
 let me: TestUser;

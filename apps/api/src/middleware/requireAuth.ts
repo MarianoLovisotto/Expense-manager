@@ -1,7 +1,7 @@
 import { fromNodeHeaders } from "better-auth/node";
 import type { Request, RequestHandler } from "express";
-import { auth } from "../auth";
-import { HttpError } from "./errors";
+import { auth } from "../auth/index.js";
+import { HttpError } from "./errors.js";
 
 // Validates the session against the database (the cookie only holds an opaque token) and
 // sets req.user. Responds 401 without a valid session.
