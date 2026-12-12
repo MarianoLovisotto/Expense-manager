@@ -274,8 +274,8 @@ GET    /api/stats/compare?a=YYYY-MM&b=YYYY-MM # comparación por categoría
 
 - [x] Esquemas Zod en `shared` (`expenseCreateSchema`, `expenseUpdateSchema`, etc.).
 - [x] Endpoints de gastos con autocategorización por `category_rules` y `GET /api/category-rules`.
-- [ ] Home en React: calendario, selector de mes y año, lista del día, formulario.
-- [ ] Hooks de TanStack Query con invalidación después de crear, editar o borrar.
+- [x] Home en React: calendario, selector de mes y año, lista del día, formulario.
+- [x] Hooks de TanStack Query con invalidación después de crear, editar o borrar.
 
 ### Etapa 4 — Estadísticas y resúmenes
 
@@ -420,6 +420,16 @@ Las reglas viven en la base y la API las traduce: `getPgError` lee el `code` y l
 - **`normalizeDescription` vive en `shared`:** la usan la API al guardar reglas y el front al buscarlas. Pasa a minúsculas, hace `trim` y une los espacios repetidos.
 - **Categoría inexistente o de otro usuario:** la misma respuesta (`400 INVALID_CATEGORY`), detectada por la clave foránea compuesta. La API no revela ids ajenos.
 - **Listado:** `?date=` o `?month=` (exactamente uno). El mes se filtra con el rango semiabierto de `monthRange` (`>= 2026-03-01 AND < 2026-04-01`).
+
+### Home: calendario y gastos del día
+
+- **El día seleccionado vive en la URL** (`/?date=2026-03-10`): sobrevive a una recarga, se puede compartir y es una sola fuente de verdad. Sin parámetro, es hoy (calculado en el navegador). Se navega con `replace` para no llenar el historial.
+- **Una query por mes** (`["expenses", "month", "2026-03"]`): el calendario marca los días con gastos y la lista del día se filtra de esos mismos datos, sin un request por clic. Al cambiar de mes se mantiene el anterior en pantalla (`keepPreviousData`) para no desmontar el formulario.
+- **Invalidación:** cualquier cambio en gastos invalida todos los meses (editar la fecha puede mover un gasto de mes) y las reglas. Borrar una categoría con `moveTo` también invalida gastos y reglas.
+- **Montos en el front, sin floats:** se formatean con `Intl.NumberFormat`, que acepta strings numéricos (ES2023). El total del día se suma en centavos con `BigInt` (son pocos gastos ya cargados; las estadísticas van en SQL). El input acepta el formato argentino (`1.500,50`) y lo normaliza a `1500.50` antes de validar.
+- **Editar manda solo lo que cambió.** Sobre todo `categoryId`: mandarlo siempre volvería a guardar la categoría de ese gasto como regla y pisaría una elección más nueva hecha en otro gasto.
+- **Campo de fecha nativo** (`<input type="date">`): su valor siempre es `YYYY-MM-DD`, pero el navegador lo muestra según su idioma (`dd/mm/aaaa` en español, `mm/dd/aaaa` en inglés de EE.UU.). Se deja así a propósito: respeta la preferencia de cada usuario y en el celular abre el selector del sistema. Las fechas que muestra la app se formatean con `Intl` en `es-AR`.
+- **Preselección de la categoría:** al escribir la descripción se busca la regla en el navegador (o se elige la comodín). Si el usuario elige una categoría a mano, escribir ya no la cambia.
 
 ### La semana empieza el lunes
 
