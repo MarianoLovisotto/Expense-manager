@@ -5,7 +5,7 @@ import { loadTestEnv } from "./loadTestEnv";
 // the variables at import time).
 loadTestEnv();
 
-// Close the WebSocket pool (txDb) so the worker can exit cleanly.
+// Close the TCP pool (txDb) so the worker can exit cleanly.
 afterAll(async () => {
   const { txDb } = await import("../db");
   await txDb.$client.end();

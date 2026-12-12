@@ -146,7 +146,7 @@ export async function updateExpense(userId: string, id: string, patch: ExpenseUp
     // Choosing a category is an explicit choice, so the rule is updated too. The rule needs the
     // expense's description, which may not be in the patch, so it's taken from the updated row:
     // the second statement depends on the first one's result, and that needs an interactive
-    // transaction (the WebSocket driver), not a batch.
+    // transaction (the node-postgres pool), not a batch.
     return await txDb.transaction(async (tx) => {
       const [expense] = await tx
         .update(expenses)

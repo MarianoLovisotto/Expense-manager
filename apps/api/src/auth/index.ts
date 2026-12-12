@@ -9,7 +9,7 @@ import { ensureDefaultCategories } from "../services/categories";
 export const auth = betterAuth({
   baseURL: env.BETTER_AUTH_URL,
   secret: env.BETTER_AUTH_SECRET,
-  // WebSocket driver + transaction: true → sign-up (user, account with the password and
+  // TCP pool (node-postgres) + transaction: true → sign-up (user, account with the password and
   // session) is atomic: either everything is created or nothing is.
   database: drizzleAdapter(txDb, { provider: "pg", schema, transaction: true }),
   emailAndPassword: {
