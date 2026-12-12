@@ -1,31 +1,55 @@
-import { asc, eq } from "drizzle-orm";
-import { db } from "../db";
-import { categories } from "../db/schema";
+import { and, asc, eq } from "drizzle-orm";
+import { db, txDb } from "../db";
+import { getPgError, PG_ERROR } from "../db/errors";
+import { categories, categoryRules, expenses } from "../db/schema";
+import { HttpError } from "../middleware/errors";
 
-export const DEFAULT_CATEGORY_NAMES = [
-  "Comida",
-  "Transporte",
-  "Servicios",
-  "Entretenimiento",
-  "Otros",
-] as const;
+const DEFAULT_CATEGORIES: { name: string; isFallback?: boolean }[] = [
+  { name: "Comida" },
+  { name: "Transporte" },
+  { name: "Servicios" },
+  { name: "Entretenimiento" },
+  { name: "Otros", isFallback: true },
+];
+
+const categoryColumns = {
+  id: categories.id,
+  name: categories.name,
+  color: categories.color,
+  isFallback: categories.isFallback,
+};
+
+const ownedBy = (userId: string, id: string) =>
+  and(eq(categories.id, id), eq(categories.userId, userId));
+
+const notFoundError = () => new HttpError(404, "CATEGORY_NOT_FOUND", "Category not found");
+
+function isNameTaken(error: unknown) {
+  const { code, constraint } = getPgError(error);
+  return (
+    code === PG_ERROR.UNIQUE_VIOLATION && constraint === "categories_user_id_lower_name_unique"
+  );
+}
+
+const nameTakenError = (name: string) =>
+  new HttpError(409, "CATEGORY_NAME_TAKEN", `A category named "${name}" already exists`);
 
 /**
- * Creates the user's default categories. Idempotent: if they already exist, it does nothing
- * (ON CONFLICT DO NOTHING on UNIQUE (user_id, name)), so it can be called as many times
- * as needed. Used at sign-up and as a repair step in listCategories.
+ * Creates the user's default categories. Idempotent: rows that would violate a unique index
+ * (same name, or a second fallback) are skipped with ON CONFLICT DO NOTHING, so it can be
+ * called as many times as needed. Used at sign-up and as a repair step in listCategories.
  */
 export async function ensureDefaultCategories(userId: string) {
   await db
     .insert(categories)
-    .values(DEFAULT_CATEGORY_NAMES.map((name) => ({ userId, name })))
-    .onConflictDoNothing({ target: [categories.userId, categories.name] });
+    .values(DEFAULT_CATEGORIES.map((category) => ({ userId, ...category })))
+    .onConflictDoNothing();
 }
 
 export async function listCategories(userId: string) {
   const query = () =>
     db
-      .select({ id: categories.id, name: categories.name, color: categories.color })
+      .select(categoryColumns)
       .from(categories)
       .where(eq(categories.userId, userId))
       // By id, not created_at: default categories are inserted in a single statement
@@ -36,7 +60,95 @@ export async function listCategories(userId: string) {
   const result = await query();
   if (result.length > 0) return result;
 
-  // Repair: if the sign-up hook failed, the user was left without categories.
+  // Repair: if the sign-up hook failed, the user was left without categories. (A user can't
+  // end up with zero categories otherwise, because the fallback category can't be deleted.)
   await ensureDefaultCategories(userId);
   return query();
+}
+
+export async function createCategory(userId: string, name: string) {
+  try {
+    const [category] = await db
+      .insert(categories)
+      .values({ userId, name })
+      .returning(categoryColumns);
+    if (!category) throw new Error("Insert returned no rows");
+    return category;
+  } catch (error) {
+    if (isNameTaken(error)) throw nameTakenError(name);
+    throw error;
+  }
+}
+
+export async function renameCategory(userId: string, id: string, name: string) {
+  try {
+    const [category] = await db
+      .update(categories)
+      .set({ name })
+      .where(ownedBy(userId, id))
+      .returning(categoryColumns);
+    if (!category) throw notFoundError();
+    return category;
+  } catch (error) {
+    if (isNameTaken(error)) throw nameTakenError(name);
+    throw error;
+  }
+}
+
+/**
+ * Deletes a category. Without `moveTo`, the database blocks it if the category has expenses
+ * (ON DELETE RESTRICT) and we report how many. With `moveTo`, expenses and rules are moved to
+ * that category and the original is deleted, all in one transaction.
+ */
+export async function deleteCategory(userId: string, id: string, moveTo?: string) {
+  const [category] = await db
+    .select({ isFallback: categories.isFallback })
+    .from(categories)
+    .where(ownedBy(userId, id));
+  if (!category) throw notFoundError();
+  if (category.isFallback) {
+    throw new HttpError(409, "CATEGORY_PROTECTED", "The fallback category cannot be deleted");
+  }
+
+  if (moveTo === undefined) {
+    try {
+      await db.delete(categories).where(ownedBy(userId, id));
+    } catch (error) {
+      if (getPgError(error).code !== PG_ERROR.RESTRICT_VIOLATION) throw error;
+      const expenseCount = await db.$count(
+        expenses,
+        and(eq(expenses.categoryId, id), eq(expenses.userId, userId)),
+      );
+      throw new HttpError(
+        409,
+        "CATEGORY_HAS_EXPENSES",
+        "The category has expenses; choose a category to move them to",
+        { expenseCount },
+      );
+    }
+    return;
+  }
+
+  if (moveTo === id) {
+    throw new HttpError(400, "INVALID_MOVE_TARGET", "Cannot move expenses to the same category");
+  }
+
+  // Throwing inside the callback rolls the whole transaction back.
+  await txDb.transaction(async (tx) => {
+    const [target] = await tx
+      .select({ id: categories.id })
+      .from(categories)
+      .where(ownedBy(userId, moveTo));
+    if (!target) throw new HttpError(400, "INVALID_MOVE_TARGET", "Target category not found");
+
+    await tx
+      .update(expenses)
+      .set({ categoryId: moveTo })
+      .where(and(eq(expenses.categoryId, id), eq(expenses.userId, userId)));
+    await tx
+      .update(categoryRules)
+      .set({ categoryId: moveTo })
+      .where(and(eq(categoryRules.categoryId, id), eq(categoryRules.userId, userId)));
+    await tx.delete(categories).where(ownedBy(userId, id));
+  });
 }
