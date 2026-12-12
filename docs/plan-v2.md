@@ -268,7 +268,7 @@ GET    /api/stats/compare?a=YYYY-MM&b=YYYY-MM # comparación por categoría
 
 - [x] Migración `0001`: nombres únicos sin distinguir mayúsculas y categoría comodín (`is_fallback`).
 - [x] API de categorías: crear, renombrar y borrar (con `moveTo`), con errores traducidos desde las restricciones de la base.
-- [ ] Pantalla de gestión de categorías en el front (con TanStack Query).
+- [x] Pantalla de gestión de categorías en el front (con TanStack Query).
 
 **Gastos (PR `feat/expenses`):**
 
@@ -407,6 +407,16 @@ El plan proponía un middleware `validate`. Se implementó como función: `parse
 ### Errores de Postgres traducidos
 
 Las reglas viven en la base y la API las traduce: `getPgError` lee el `code` y la `constraint` del error (Drizzle lo envuelve en `cause`). Por ejemplo, `23505` sobre `categories_user_id_lower_name_unique` → `409 CATEGORY_NAME_TAKEN`, y `23001` → `409 CATEGORY_HAS_EXPENSES`.
+
+### Front: datos del servidor con TanStack Query
+
+- **Cliente HTTP propio (`apiFetch`):** usa rutas relativas (`/api/...`), así la cookie de sesión viaja sola. Si la respuesta no es 2xx, lanza un `ApiRequestError` con el `code` de la API, y el front elige el texto en español según ese código (`apiErrorMessage`).
+- **Las respuestas se validan con los esquemas Zod de `shared`:** si la API y el front se desincronizan, falla en el borde con un error claro y no en un componente.
+- **Después de cada mutación se invalida la query** en lugar de editar la cache a mano. El servidor sigue siendo la fuente de verdad (orden, `trim` del nombre), a cambio de un GET extra.
+- **Sin reintentos para los 4xx:** un 401, un 404 o un error de validación no se arreglan reintentando. Los errores de red y los 5xx se reintentan dos veces.
+- **Al cerrar sesión se vacía la cache** (`queryClient.clear()`): si entra otro usuario en la misma pestaña, no ve ni por un instante los datos del anterior.
+- **Borrar una categoría:** el front intenta el `DELETE` sin saber si la categoría tiene gastos. Si recibe `409 CATEGORY_HAS_EXPENSES`, el modal pide el destino (la comodín viene preseleccionada) o permite crear una categoría nueva, y vuelve a llamar con `moveTo`.
+- **Modal con `<dialog>` nativo:** `showModal()` resuelve el foco atrapado, el cierre con Escape y el fondo inerte, sin librerías extra.
 
 ### Claves primarias con UUIDv7
 
