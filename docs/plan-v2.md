@@ -158,8 +158,10 @@ categories (
   user_id     text NOT NULL REFERENCES "user"(id) ON DELETE CASCADE,
   name        text NOT NULL,
   color       text,
+  is_fallback boolean NOT NULL DEFAULT false,   -- categoría comodín ("Otros")
   created_at  timestamptz DEFAULT now(),
-  UNIQUE (user_id, name)
+  UNIQUE INDEX (user_id, lower(name)),           -- nombres únicos sin distinguir mayúsculas
+  UNIQUE INDEX (user_id) WHERE is_fallback       -- como máximo una comodín por usuario
 )
 
 expenses (
@@ -260,10 +262,18 @@ GET    /api/stats/compare?a=YYYY-MM&b=YYYY-MM # comparación por categoría
 - [x] Montar el handler en Express y crear el middleware `requireAuth`, más un `errorHandler` con el formato uniforme de errores.
 - [x] Pantallas de registro y login en el front, rutas protegidas y logout.
 
-### Etapa 3 — CRUD de gastos
+### Etapa 3 — Categorías y CRUD de gastos
+
+**Categorías (PR `feat/categories`, antes que los gastos):**
+
+- [x] Migración `0001`: nombres únicos sin distinguir mayúsculas y categoría comodín (`is_fallback`).
+- [x] API de categorías: crear, renombrar y borrar (con `moveTo`), con errores traducidos desde las restricciones de la base.
+- [x] Pantalla de gestión de categorías en el front (con TanStack Query).
+
+**Gastos (PR `feat/expenses`):**
 
 - [ ] Esquemas Zod en `shared` (`expenseCreateSchema`, `expenseUpdateSchema`, etc.).
-- [ ] Endpoints de gastos con autocategorización por `category_rules`.
+- [ ] Endpoints de gastos con autocategorización por `category_rules` y `GET /api/category-rules`.
 - [ ] Home en React: calendario, selector de mes y año, lista del día, formulario.
 - [ ] Hooks de TanStack Query con invalidación después de crear, editar o borrar.
 
@@ -367,10 +377,46 @@ Cada feature sale de `v2` en una rama `feat/*` y vuelve a `v2` con un PR. Al ter
 ### Borrar una categoría con gastos
 
 - **Base:** `expenses.category_id` es `ON DELETE RESTRICT`: la base nunca deja gastos huérfanos.
-- **API:** `DELETE /api/categories/:id` sobre una categoría con gastos responde `409` con código `CATEGORY_HAS_EXPENSES` y la cantidad de gastos.
+- **API:** `DELETE /api/categories/:id` sobre una categoría con gastos responde `409` con código `CATEGORY_HAS_EXPENSES` y la cantidad de gastos. La API no cuenta antes de borrar: intenta el `DELETE` y, si la base lo rechaza (`23001`), cuenta para el mensaje. Así no hay una ventana entre "contar" y "borrar" en la que se cuele un gasto nuevo.
 - **Front:** un modal pide elegir la categoría destino, o crear una nueva en ese momento, y llama a `DELETE /api/categories/:id?moveTo=<id>`.
 - **Servicio:** en una transacción (driver `neon-serverless`) mueve los gastos y las reglas de `category_rules` a la categoría destino y después borra la original.
 - `category_rules.category_id` es `ON DELETE CASCADE`: una regla es solo una sugerencia de autocategorización, y no tiene sentido que impida borrar una categoría que ya no tiene gastos.
+
+### Categoría comodín (`is_fallback`)
+
+- Cada usuario tiene una categoría comodín ("Otros" al registrarse) que **no se puede borrar** (`409 CATEGORY_PROTECTED`) pero **sí renombrar**.
+- Resuelve dos problemas a la vez: el usuario nunca se queda sin categorías (no hace falta un `LAST_CATEGORY`) y siempre hay un destino para los gastos sin categoría ni regla.
+- Se identifica con la columna `is_fallback`, no por el nombre: buscar `WHERE name = 'Otros'` se rompería al renombrarla o al traducir la interfaz (Etapa 7). Un índice único parcial `(user_id) WHERE is_fallback` garantiza que haya como máximo una por usuario.
+- La migración `0001` incluye un `UPDATE` escrito a mano que marca el "Otros" de los usuarios existentes: `drizzle-kit` solo compara estructuras, y una migración tiene que dejar también los datos coherentes.
+
+### Nombres de categorías sin distinguir mayúsculas
+
+"Comida", "comida" y "COMIDA" son la misma categoría: índice único sobre `(user_id, lower(name))`. El nombre se guarda tal como lo escribió el usuario (con `trim`). Una categoría puede renombrarse cambiando solo las mayúsculas, porque no choca consigo misma.
+
+### Autocategorización
+
+- **Bug de la v1 (no repetir):** al confirmar un gasto nuevo, se ejecutaba `addExpense` (que buscaba la regla, todavía inexistente, y asignaba `others`) antes de `addKnownExpense`. El primer gasto de cada nombre nuevo quedaba en "others" aunque se eligiera otra categoría.
+- **La última elección explícita gana:** cada vez que el usuario elige una categoría para una descripción (al crear un gasto o al cambiarle la categoría al editarlo), se hace un upsert de la regla. En la v1 la regla se guardaba solo la primera vez y no se podía corregir.
+- **Formulario:** el selector de categoría está siempre visible. Mientras se escribe la descripción, el front busca una regla y preselecciona esa categoría; si no hay, preselecciona la comodín. Las reglas salen de `GET /api/category-rules` (son pocas), se cachean con TanStack Query y se buscan en el navegador, sin un request por tecla.
+- **API:** si `POST /api/expenses` llega sin categoría, aplica la regla; si no hay regla, usa la comodín.
+
+### Validación de requests
+
+El plan proponía un middleware `validate`. Se implementó como función: `parseOrThrow(schema, data)` devuelve el dato tipado o lanza `400 VALIDATION_ERROR` con el detalle por campo (`z.flattenError`). Motivos: en Express 5 `req.query` es de solo lectura (un middleware no puede reemplazarlo por el valor validado), y un middleware no le pasa el tipo inferido al handler.
+
+### Errores de Postgres traducidos
+
+Las reglas viven en la base y la API las traduce: `getPgError` lee el `code` y la `constraint` del error (Drizzle lo envuelve en `cause`). Por ejemplo, `23505` sobre `categories_user_id_lower_name_unique` → `409 CATEGORY_NAME_TAKEN`, y `23001` → `409 CATEGORY_HAS_EXPENSES`.
+
+### Front: datos del servidor con TanStack Query
+
+- **Cliente HTTP propio (`apiFetch`):** usa rutas relativas (`/api/...`), así la cookie de sesión viaja sola. Si la respuesta no es 2xx, lanza un `ApiRequestError` con el `code` de la API, y el front elige el texto en español según ese código (`apiErrorMessage`).
+- **Las respuestas se validan con los esquemas Zod de `shared`:** si la API y el front se desincronizan, falla en el borde con un error claro y no en un componente.
+- **Después de cada mutación se invalida la query** en lugar de editar la cache a mano. El servidor sigue siendo la fuente de verdad (orden, `trim` del nombre), a cambio de un GET extra.
+- **Sin reintentos para los 4xx:** un 401, un 404 o un error de validación no se arreglan reintentando. Los errores de red y los 5xx se reintentan dos veces.
+- **Al cerrar sesión se vacía la cache** (`queryClient.clear()`): si entra otro usuario en la misma pestaña, no ve ni por un instante los datos del anterior.
+- **Borrar una categoría:** el front intenta el `DELETE` sin saber si la categoría tiene gastos. Si recibe `409 CATEGORY_HAS_EXPENSES`, el modal pide el destino (la comodín viene preseleccionada) o permite crear una categoría nueva, y vuelve a llamar con `moveTo`.
+- **Modal con `<dialog>` nativo:** `showModal()` resuelve el foco atrapado, el cierre con Escape y el fondo inerte, sin librerías extra.
 
 ### Claves primarias con UUIDv7
 

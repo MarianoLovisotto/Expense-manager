@@ -1,15 +1,17 @@
 import type { ErrorRequestHandler, RequestHandler } from "express";
 
 // Error with an HTTP status and an app-specific code. Every API error is sent as
-// { error: { code, message } }.
+// { error: { code, message, details? } }.
 export class HttpError extends Error {
   readonly status: number;
   readonly code: string;
+  readonly details: unknown;
 
-  constructor(status: number, code: string, message: string) {
+  constructor(status: number, code: string, message: string, details?: unknown) {
     super(message);
     this.status = status;
     this.code = code;
+    this.details = details;
   }
 }
 
@@ -22,7 +24,10 @@ export const notFound: RequestHandler = (req, res) => {
 // Express 5 also forwards errors from async handlers (rejected promises) here.
 export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
   if (err instanceof HttpError) {
-    res.status(err.status).json({ error: { code: err.code, message: err.message } });
+    const { status, code, message, details } = err;
+    res
+      .status(status)
+      .json({ error: { code, message, ...(details !== undefined && { details }) } });
     return;
   }
   console.error(err);

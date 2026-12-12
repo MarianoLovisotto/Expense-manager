@@ -3,16 +3,18 @@ import { useId } from "react";
 type FormFieldProps = React.InputHTMLAttributes<HTMLInputElement> & {
   label: string;
   error?: string | undefined;
+  // Keeps the label for screen readers but hides it visually (e.g. inline editing).
+  hideLabel?: boolean;
 };
 
 // Input with an accessible label and error message (aria-invalid + aria-describedby).
-export function FormField({ label, error, ...inputProps }: FormFieldProps) {
+export function FormField({ label, error, hideLabel, ...inputProps }: FormFieldProps) {
   const id = useId();
   const errorId = `${id}-error`;
 
   return (
     <div className="flex flex-col gap-1">
-      <label htmlFor={id} className="text-sm font-medium text-slate-700">
+      <label htmlFor={id} className={hideLabel ? "sr-only" : "text-sm font-medium text-slate-700"}>
         {label}
       </label>
       <input

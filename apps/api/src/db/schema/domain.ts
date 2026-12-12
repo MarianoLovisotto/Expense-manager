@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import {
+  boolean,
   check,
   date,
   foreignKey,
@@ -10,6 +11,7 @@ import {
   text,
   timestamp,
   unique,
+  uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
 import { user } from "./auth";
@@ -32,10 +34,20 @@ export const categories = pgTable(
       .references(() => user.id, { onDelete: "cascade" }),
     name: text("name").notNull(),
     color: text("color"),
+    // The catch-all category ("Otros" by default): it cannot be deleted and receives expenses
+    // with no category and no matching rule. Identified by this flag, not by its name, so the
+    // user can rename it (and it survives translations).
+    isFallback: boolean("is_fallback").notNull().default(false),
     createdAt: createdAt(),
   },
   (t) => [
-    unique("categories_user_id_name_unique").on(t.userId, t.name),
+    // Case-insensitive: "Comida", "comida" and "COMIDA" are the same category.
+    // The name is still stored exactly as the user typed it.
+    uniqueIndex("categories_user_id_lower_name_unique").on(t.userId, sql`lower(${t.name})`),
+    // At most one fallback category per user (partial unique index).
+    uniqueIndex("categories_one_fallback_per_user")
+      .on(t.userId)
+      .where(sql`${t.isFallback}`),
     // Required by the composite foreign keys in expenses and category_rules (see below).
     unique("categories_id_user_id_unique").on(t.id, t.userId),
   ],
