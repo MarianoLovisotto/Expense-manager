@@ -12,7 +12,7 @@ export function CategoriesPage() {
   const [toDelete, setToDelete] = useState<Category | null>(null);
 
   return (
-    <>
+    <div className="max-w-2xl">
       <h1 className="text-2xl font-bold text-slate-900">Categorías</h1>
       <p className="mt-2 text-slate-600">
         La categoría <strong>comodín</strong> recibe los gastos que no tienen otra. Podés
@@ -49,6 +49,6 @@ export function CategoriesPage() {
           onClose={() => setToDelete(null)}
         />
       )}
-    </>
+    </div>
   );
 }

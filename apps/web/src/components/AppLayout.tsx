@@ -24,7 +24,7 @@ export function AppLayout() {
   return (
     <div className="min-h-screen bg-slate-50">
       <header className="border-b border-slate-200 bg-white">
-        <div className="mx-auto flex max-w-3xl items-center justify-between gap-4 px-6 py-3">
+        <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-6 py-3">
           <div className="flex items-center gap-6">
             <span className="font-semibold text-emerald-700">Expense Manager</span>
             <nav className="flex gap-1">
@@ -49,7 +49,7 @@ export function AppLayout() {
           <Button onClick={handleSignOut}>Cerrar sesión</Button>
         </div>
       </header>
-      <main className="mx-auto max-w-3xl px-6 py-10">
+      <main className="mx-auto max-w-5xl px-6 py-10">
         <Outlet />
       </main>
     </div>
