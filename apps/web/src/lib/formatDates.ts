@@ -39,3 +39,15 @@ export const WEEKDAY_LABELS = Array.from({ length: 7 }, (_, i) => {
   const date = new Date(Date.UTC(2026, 0, 5 + ((WEEK_START - 1 + i) % 7)));
   return capitalize(shortWeekday.format(date).replace(".", ""));
 });
+
+/** "2026-03" → "Marzo 2026" */
+export function formatMonthYear(yearMonth: YearMonth) {
+  return `${formatMonth(yearMonth)} ${yearMonth.slice(0, 4)}`;
+}
+
+const shortMonthName = new Intl.DateTimeFormat("es-AR", { month: "short", timeZone: "UTC" });
+
+/** "2026-03" → "Mar" (chart axes) */
+export function formatShortMonth(yearMonth: YearMonth) {
+  return capitalize(shortMonthName.format(toUtcDate(`${yearMonth}-01`)).replace(".", ""));
+}

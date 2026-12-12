@@ -2,6 +2,7 @@ import type { CategoryInput } from "@expense-manager/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createCategory, deleteCategory, fetchCategories, renameCategory } from "../api/categories";
 import { invalidateExpenseData } from "./useExpenses";
+import { statsKeys } from "./useStats";
 
 // Single source for the query key, so reads and invalidations can't get out of sync.
 export const categoryKeys = { all: ["categories"] as const };
@@ -24,7 +25,12 @@ export function useRenameCategory() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: ({ id, input }: { id: string; input: CategoryInput }) => renameCategory(id, input),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: categoryKeys.all }),
+    // The stats show category names.
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: categoryKeys.all }),
+        queryClient.invalidateQueries({ queryKey: statsKeys.all }),
+      ]),
   });
 }
 

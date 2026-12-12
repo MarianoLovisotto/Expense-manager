@@ -1,10 +1,13 @@
 import { useQueryClient } from "@tanstack/react-query";
+import { Suspense } from "react";
 import { NavLink, Outlet, useNavigate } from "react-router";
 import { authClient } from "../lib/authClient";
 import { Button } from "./Button";
 
 const NAV_LINKS = [
   { to: "/", label: "Inicio" },
+  { to: "/statistics", label: "Estadísticas" },
+  { to: "/summaries", label: "Resúmenes" },
   { to: "/categories", label: "Categorías" },
 ];
 
@@ -50,7 +53,10 @@ export function AppLayout() {
         </div>
       </header>
       <main className="mx-auto max-w-5xl px-6 py-10">
-        <Outlet />
+        {/* While a lazy page downloads, the header stays and only the content waits. */}
+        <Suspense fallback={<p className="text-slate-600">Cargando…</p>}>
+          <Outlet />
+        </Suspense>
       </main>
     </div>
   );

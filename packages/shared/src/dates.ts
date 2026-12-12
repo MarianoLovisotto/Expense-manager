@@ -97,3 +97,26 @@ export function addMonths(yearMonth: YearMonth, months: number): YearMonth {
 export function monthRange(yearMonth: YearMonth): { start: IsoDate; end: IsoDate } {
   return { start: `${yearMonth}-01`, end: `${addMonths(yearMonth, 1)}-01` };
 }
+
+/**
+ * Days of a month that count for averages: all of them for a past month, the days elapsed up to
+ * `today` inclusive for the current month, and 0 for a future month. See docs/plan-v2.md,
+ * section 10 ("Promedios: sobre días calendario").
+ */
+export function daysInPeriod(yearMonth: YearMonth, today: IsoDate) {
+  const currentMonth = today.slice(0, 7);
+  if (yearMonth < currentMonth) {
+    const { year, month } = parseYearMonth(yearMonth);
+    return daysInMonth(year, month);
+  }
+  return yearMonth === currentMonth ? Number(today.slice(8, 10)) : 0;
+}
+
+/** Same criterion for a year: 12, the months elapsed up to today's month, or 0. */
+export function monthsInPeriod(year: string, today: IsoDate) {
+  const currentYear = today.slice(0, 4);
+  if (year < currentYear) return 12;
+  return year === currentYear ? Number(today.slice(5, 7)) : 0;
+}
+
+export const yearSchema = z.string().regex(/^\d{4}$/, "Ingresá un año válido");
