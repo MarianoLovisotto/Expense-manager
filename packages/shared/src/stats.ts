@@ -1,6 +1,6 @@
 import { z } from "zod";
-import { isoDateSchema, yearMonthSchema, yearSchema } from "./dates";
-import { expenseSchema } from "./expenses";
+import { isoDateSchema, yearMonthSchema, yearSchema } from "./dates.js";
+import { expenseSchema } from "./expenses.js";
 
 // Amounts, averages and percentages travel as exact decimal strings computed by Postgres
 // (e.g. an average of "32.2580645161290323"). They're rounded only when displayed.

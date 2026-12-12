@@ -7,7 +7,8 @@
     "node": "22.x"
   },
   "scripts": {
-    "dev": "tsx watch --env-file=.env src/index.ts",
+    "build": "npm run build -w @expense-manager/shared",
+    "dev": "tsx watch --conditions=source --env-file=.env src/index.ts",
     "typecheck": "tsc",
     "auth:generate": "node --env-file=.env ../../node_modules/auth/dist/index.mjs generate --config src/auth/index.ts --output src/db/schema/auth.ts --yes",
     "db:generate": "drizzle-kit generate",
