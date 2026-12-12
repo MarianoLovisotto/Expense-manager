@@ -8,8 +8,9 @@ import { categoryRulesRouter } from "./routes/categoryRules.js";
 import { expensesRouter } from "./routes/expenses.js";
 import { statsRouter } from "./routes/stats.js";
 
-// The app is built here, separate from index.ts (which only listens on a port),
-// so it can be reused in tests and in the Vercel serverless function.
+// The app is built here, separate from index.ts (the entrypoint), so tests can create it without
+// listening on a port. This file must not be named app.ts: Vercel looks for the Express entrypoint
+// in src/app before src/index, and this module has no default export.
 export function createApp() {
   const app = express();
 

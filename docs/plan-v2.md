@@ -348,6 +348,7 @@ Al registrarse, cada usuario recibe sus propias categorías por defecto (food, t
 - **`shared` se compila** a `dist/` con `tsc` (`tsconfig.build.json`): Node no importa `.ts` desde un paquete. El build de la API (`npm run build`) lo compila antes del deploy.
 - **`exports` condicionales en `shared`:** `source` y `types` apuntan a `src/index.ts`, y `default` a `dist/index.js`. Vite, Vitest y `tsx` (`--conditions=source`) usan la condición `source` y leen el código fuente, así que en desarrollo y en los tests no hace falta compilar nada ni hay riesgo de probar un build viejo. Node en producción no conoce `source` y usa `dist/`.
 - **Alternativa descartada:** empaquetar la API con esbuild en un solo archivo. No requería tocar los imports, pero sumaba una herramienta de build, y la detección de Express de Vercel no documenta cómo apuntarla a un archivo generado.
+- **Entrypoint:** Vercel busca la app de Express en `src/app`, `src/index` y `src/server`, en ese orden, y el archivo elegido tiene que exportarla por defecto. Por eso el módulo que arma la app se llama `createApp.ts` (exporta la función, sin default) y el entrypoint es `src/index.ts`, que exporta la app y solo escucha un puerto fuera de Vercel.
 - **Verificación local de lo mismo que corre en Vercel:** transpilar la API con `tsc` y correrla con `node` (sin `tsx`).
 
 ### Promedios: sobre días calendario

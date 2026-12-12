@@ -1,4 +1,4 @@
-import { createApp } from "./app.js";
+import { createApp } from "./createApp.js";
 import { env } from "./env.js";
 
 const app = createApp();

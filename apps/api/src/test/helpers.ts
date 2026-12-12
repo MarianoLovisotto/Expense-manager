@@ -2,7 +2,7 @@ import { inArray } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import request from "supertest";
 import { afterAll, expect } from "vitest";
-import { createApp } from "../app.js";
+import { createApp } from "../createApp.js";
 import { db } from "../db/index.js";
 import { user } from "../db/schema/index.js";
 
