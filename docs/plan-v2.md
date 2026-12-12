@@ -95,7 +95,7 @@ index.html, style.css
 - **PostgreSQL en Neon**, plan gratis: 1 GB por proyecto y escala a cero tras 5 minutos sin uso, pero se reactiva en milisegundos y nunca queda pausada.
 - **Branches de Neon:** `production` (producción; Neon lo llama así, no `main`) y `dev` (desarrollo local). Las migraciones se prueban primero en `dev`.
 - **Variables de entorno** (en `apps/api/.env`): `DATABASE_URL` (con pooling, host con `-pooler`) para la app y `DATABASE_URL_UNPOOLED` (directa) para `drizzle-kit`. Son los mismos nombres que usa la integración de Neon con Vercel.
-- **Driver:** `drizzle-orm/neon-http` para las funciones serverless. Si hace falta una transacción interactiva, se usa el `Pool` por WebSocket (`drizzle-orm/neon-serverless`).
+- **Drivers:** `drizzle-orm/neon-http` para casi todas las consultas (incluido `db.batch`). Si hace falta una transacción interactiva, se usa un `Pool` TCP de `pg` (`drizzle-orm/node-postgres`). Ver sección 10, "Drivers de Neon".
 
 ### Deploy
 
@@ -257,7 +257,7 @@ GET    /api/stats/compare?a=YYYY-MM&b=YYYY-MM # comparación por categoría
 
 ### Etapa 2 — Auth
 
-- [x] Configurar Better Auth con el adapter de Drizzle (las tablas se generaron en la Etapa 1), con transacciones vía `neon-serverless`.
+- [x] Configurar Better Auth con el adapter de Drizzle (las tablas se generaron en la Etapa 1), con transacciones (primero con `neon-serverless`; desde el deploy, con `node-postgres`).
 - [x] Crear las categorías por defecto del usuario al registrarse (hook + `ensureDefaultCategories`), y `GET /api/categories` con reparación.
 - [x] Montar el handler en Express y crear el middleware `requireAuth`, más un `errorHandler` con el formato uniforme de errores.
 - [x] Pantallas de registro y login en el front, rutas protegidas y logout.
@@ -284,9 +284,9 @@ GET    /api/stats/compare?a=YYYY-MM&b=YYYY-MM # comparación por categoría
 
 ### Etapa 5 — Calidad y deploy
 
-- [ ] Tests con Vitest: utils de `shared` (en tres zonas horarias), la API con Supertest contra el branch `test` de Neon y componentes clave con React Testing Library + MSW.
-- [ ] CI con GitHub Actions: formato, lint, typecheck, build y tests en cada push y PR.
-- [ ] Deploy en Vercel (2 proyectos + rewrite `/api/*`). Revisar el manejo del `Pool` de `neon-serverless` en las funciones (ver sección 10, "Registro atómico").
+- [x] Tests con Vitest: utils de `shared` (en tres zonas horarias), la API con Supertest contra el branch `test` de Neon y componentes clave con React Testing Library + MSW.
+- [x] CI con GitHub Actions: formato, lint, typecheck, build y tests en cada push y PR.
+- [ ] Deploy en Vercel (2 proyectos + rewrite `/api/*`). El `Pool` de las transacciones pasa a `pg` con `attachDatabasePool` (ver sección 10, "Drivers de Neon").
 - [ ] Configurar `BETTER_AUTH_URL` y `BETTER_AUTH_SECRET` de producción.
 - [ ] Migraciones aplicadas en el branch `production` de Neon.
 - [ ] Revisar qué rama toma Vercel como producción.
@@ -335,7 +335,11 @@ Al registrarse, cada usuario recibe sus propias categorías por defecto (food, t
 
 - `drizzle-orm/neon-http` para las consultas de la app: cada consulta es un request HTTP, ideal para serverless.
 - `neon-http` no soporta **transacciones interactivas** (`BEGIN`, consultas con lógica en el medio, `COMMIT`), porque no mantiene una conexión abierta. Solo ofrece `db.batch([...])`, que es atómico pero no interactivo.
-- Si Better Auth (u otra parte) necesita transacciones, se le pasa una instancia con `drizzle-orm/neon-serverless` (Pool por WebSocket).
+- Las transacciones interactivas (registro de Better Auth, borrar una categoría moviendo sus gastos, cambiar la categoría de un gasto) usan `txDb`: un `Pool` TCP de `pg` con `drizzle-orm/node-postgres`.
+- **Por qué `pg` y no el `Pool` por WebSocket de `neon-serverless`** (lo que se usó hasta el deploy): Vercel corre la API con **Fluid compute**, donde una instancia atiende varios requests a la vez y conserva el estado del módulo entre invocaciones. Para ese modelo, Neon recomienda un pool TCP estándar, y Vercel ofrece `attachDatabasePool` (`@vercel/functions`), que cierra los clientes ociosos antes de suspender la instancia para que no queden conexiones colgadas. Su documentación nombra `pg`; el `Pool` de Neon no figura, y probarlo era un riesgo innecesario. Fuera de Vercel, `attachDatabasePool` no hace nada.
+- `db` sigue en `neon-http`: `db.batch` (estadísticas y creación de gastos) existe solo en ese driver.
+- El pool escucha el evento `error`: si se corta una conexión ociosa (por ejemplo, cuando Neon escala a cero), `pg` lo emite en el pool y, sin un listener, Node terminaría el proceso.
+- Las URLs usan `sslmode=verify-full`, que es lo que `pg` aplica hoy con `require` (verifica el certificado y el host). Escribirlo explícito evita que `pg` 9 baje la seguridad cuando `require` pase a la semántica de libpq (cifra sin verificar el certificado).
 
 ### Promedios: sobre días calendario
 
@@ -384,7 +388,7 @@ Cada feature sale de `v2` en una rama `feat/*` y vuelve a `v2` con un PR. Al ter
 - **Base:** `expenses.category_id` es `ON DELETE RESTRICT`: la base nunca deja gastos huérfanos.
 - **API:** `DELETE /api/categories/:id` sobre una categoría con gastos responde `409` con código `CATEGORY_HAS_EXPENSES` y la cantidad de gastos. La API no cuenta antes de borrar: intenta el `DELETE` y, si la base lo rechaza (`23001`), cuenta para el mensaje. Así no hay una ventana entre "contar" y "borrar" en la que se cuele un gasto nuevo.
 - **Front:** un modal pide elegir la categoría destino, o crear una nueva en ese momento, y llama a `DELETE /api/categories/:id?moveTo=<id>`.
-- **Servicio:** en una transacción (driver `neon-serverless`) mueve los gastos y las reglas de `category_rules` a la categoría destino y después borra la original.
+- **Servicio:** en una transacción (`txDb`) mueve los gastos y las reglas de `category_rules` a la categoría destino y después borra la original.
 - `category_rules.category_id` es `ON DELETE CASCADE`: una regla es solo una sugerencia de autocategorización, y no tiene sentido que impida borrar una categoría que ya no tiene gastos.
 
 ### Categoría comodín (`is_fallback`)
@@ -515,13 +519,12 @@ Las tablas propias (`categories`, `expenses`) usan `DEFAULT uuidv7()`, nativo de
 - **Ese archivo no se edita a mano:** si se regenera, se pierden los cambios. Por eso sus timestamps quedan como `timestamp` (sin zona horaria) y los nuestros son `timestamptz`. No es un problema: Drizzle los guarda y los lee en UTC.
 - El adapter de Drizzle tiene `transaction: false` por defecto, así que funciona con `neon-http`, pero las operaciones del registro no son atómicas. En la Etapa 2 se decide si se le pasa una instancia `neon-serverless` con `transaction: true`.
 
-### Registro atómico (Better Auth + `neon-serverless`)
+### Registro atómico (Better Auth + transacciones)
 
 - El endpoint de registro de Better Auth crea el usuario, la cuenta (con el hash de la contraseña) y la sesión dentro de `runWithTransaction`. Con `transaction: false` esas escrituras se aplican una por una y no se pueden deshacer: si falla la segunda, queda un usuario sin contraseña que no puede entrar ni registrarse de nuevo.
-- **Decisión:** Better Auth usa una instancia de Drizzle con `drizzle-orm/neon-serverless` (`Pool` por WebSocket) y `transaction: true`. El registro nunca queda a medias.
+- **Decisión:** Better Auth usa la instancia de Drizzle con transacciones (`txDb`) y `transaction: true`. El registro nunca queda a medias.
 - El resto de la app sigue usando `neon-http` (`db`). La instancia con transacciones (`txDb`) se reserva para lo que necesita atomicidad.
-- Node 22 trae `WebSocket` global, así que el driver no necesita el paquete `ws`.
-- **Pendiente para el deploy:** el `Pool` vive a nivel de módulo. En Vercel hay que revisar cómo se reutilizan las conexiones entre invocaciones.
+- `txDb` usó primero `neon-serverless` (`Pool` por WebSocket) y para el deploy pasó a `pg`: ver "Drivers de Neon".
 
 ### Categorías por defecto: hook + función idempotente
 
