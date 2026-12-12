@@ -280,7 +280,7 @@ GET    /api/stats/compare?a=YYYY-MM&b=YYYY-MM # comparación por categoría
 ### Etapa 4 — Estadísticas y resúmenes
 
 - [x] Portar las funciones de `expensesService.js` a consultas SQL (ver tabla de la sección 2).
-- [ ] Páginas de estadísticas y resúmenes, con Recharts (cargada aparte con `React.lazy`).
+- [x] Páginas de estadísticas y resúmenes, con Recharts (cargada aparte con `React.lazy`).
 
 ### Etapa 5 — Calidad y deploy
 
@@ -296,6 +296,8 @@ GET    /api/stats/compare?a=YYYY-MM&b=YYYY-MM # comparación por categoría
 
 - [ ] Login con Google.
 - [ ] Usuario demo con acceso en un clic, con seed de datos de ejemplo y reseteo.
+- [ ] **Gastos recurrentes previstos** (por ejemplo, "pádel, $15.000, todos los viernes" o "alquiler, el 10 de cada mes"). Una regla de repetición (descripción, monto estimado, categoría, frecuencia semanal o mensual, fecha de inicio) genera **previstos**, que aparecen recién cuando llega su fecha, nunca antes. El usuario los confirma con un clic (pudiendo corregir el monto) o los descarta, y solo al confirmarlos pasan a ser gastos reales y cuentan en las estadísticas. Las fechas previstas se calculan al consultar el mes, sin procesos programados; cada confirmación guarda regla y fecha con un índice único para no duplicarse.
+- [ ] **Promedio de gasto variable** (sin los recurrentes), una vez que existan los recurrentes: muestra el gasto de un día normal sin que el alquiler o los servicios inflen el promedio.
 - [ ] Tendencias de gasto y detección de gastos chicos frecuentes.
 - [ ] Colores dinámicos por categoría.
 - [ ] Filtros personalizados, exportar datos, metas de gasto y alertas.
@@ -441,11 +443,23 @@ Las reglas viven en la base y la API las traduce: `getPgError` lee el `code` y l
 - **Valores exactos:** montos, promedios y porcentajes salen de Postgres como texto (`"32.2580645161290323"`) y se redondean al mostrarlos.
 - **Portadas de la v1:** `getTotalPerMonth`, `getCategorySummary`, `getTopCategory` (la primera del desglose), `getHighestExpense`, `getDailyAverage` (ahora sobre días calendario), `getWeeklySummary`, `getHighestWeek`, `getYearlySummary` y `getComparisonData`. `getMonthlyHistory` no necesita endpoint propio: es `GET /api/expenses?month=`.
 
+### Mediana: descartada por ahora
+
+Se evaluó mostrar la mediana junto al promedio, porque un gasto grande (el alquiler) infla el promedio diario. Se descartó: en una app del día a día muchos usuarios no saben qué muestra la mediana. El mismo problema se resuelve mejor con el **promedio de gasto variable** (Etapa 6), que excluye los gastos recurrentes y se entiende sin explicación. Si más adelante hace falta, se mostraría como "día típico", con una línea que la explique.
+
 ### Gráficos: Recharts
 
 - **Recharts 3:** componentes JSX que dibujan SVG (`<BarChart><Bar dataKey="total" /></BarChart>`). Encaja con la forma de trabajar en React, alcanza para barras, tortas y líneas (tendencias de la Etapa 6) y es la librería de gráficos más usada en React.
 - **Alternativas descartadas:** Chart.js (canvas y configuración por objeto; más liviana, pero los gráficos no son elementos del DOM), Nivo (más pesada y todavía en 0.x), visx (piezas de bajo nivel: cada gráfico se arma a mano) y ECharts (enorme para lo que hace falta).
-- **Costo:** pesa alrededor de 100 kB gzip. La página de estadísticas se carga aparte con `React.lazy`, así que quien entra a la home no la descarga.
+- **Costo:** pesa alrededor de 100 kB gzip. Las páginas de estadísticas y resúmenes se cargan aparte con `React.lazy`, así que quien entra a la home no descarga Recharts.
+- **Desglose por categoría en dona con leyenda** (decisión de producto: el porcentaje queda junto a su porción y se lee de un vistazo). Para que funcione con muchas categorías: las 5 más grandes y el resto agrupado en "Otras" (gris), con el detalle de lo que agrupa en el tooltip y también en la leyenda (en el celular no hay hover). Si "Otras" tuviera una sola categoría, se muestra esa categoría.
+- **El color sigue a la categoría, no a su puesto:** sale de su posición en la lista del usuario (ordenada por `id`), así que "Comida" tiene el mismo color todos los meses. Es la base de "Colores dinámicos por categoría" (Etapa 6), que usará la columna `categories.color`.
+- **El color nunca es la única pista:** el validador confirma que ningún conjunto de más de 3 colores se distingue en todos los pares para personas daltónicas, y en una torta cualquier porción puede quedar al lado de cualquier otra. Por eso las porciones llevan su porcentaje, tienen una separación blanca de 2px y la leyenda muestra todos los valores como texto.
+- **Detalle de un día:** clic en una barra de "Gastos por día" (o "Ver detalle" en la tabla) muestra los gastos de ese día con monto, categoría y descripción. Reutiliza la consulta de gastos del mes de la home (misma clave de cache): sin endpoint nuevo.
+- **Colores de una paleta validada:** azul y naranja (los dos primeros lugares), comprobados con un validador de daltonismo y contraste. El naranja queda apenas debajo de 3:1 sobre blanco, así que la comparación siempre incluye una tabla. Los gráficos de barras tienen "Ver tabla" (lectores de pantalla y valores exactos).
+- **Números solo para dibujar:** Recharts necesita `number` para la altura de las barras; los tooltips y las tablas muestran el string exacto de la API. La diferencia entre dos totales se calcula en centavos con `BigInt`.
+- **Configuración en la URL:** `/statistics?month=` y `/summaries?view=compare&a=&b=`, con el mismo criterio que la home.
+- **Invalidación:** las estadísticas cuelgan de `["stats"]`; cualquier cambio en gastos, y renombrar o borrar una categoría, las invalida. El `today` es parte de la clave de las consultas que lo usan.
 
 ### Resumen semanal: semanas recortadas al mes
 
