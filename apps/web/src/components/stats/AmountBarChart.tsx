@@ -107,11 +107,11 @@ export function AmountBarChart({
                 <th scope="row" className="py-1 text-left font-normal text-slate-600">
                   {bar.tooltipLabel}
                 </th>
-                <td className="py-1 text-right text-slate-900 tabular-nums">
+                <td className="py-1 pl-4 text-right whitespace-nowrap text-slate-900 tabular-nums">
                   {formatAmount(bar.amount)}
                 </td>
                 {onSelect && (
-                  <td className="w-24 py-1 text-right">
+                  <td className="w-24 py-1 pl-4 text-right whitespace-nowrap">
                     {Number(bar.amount) > 0 && (
                       <button
                         type="button"

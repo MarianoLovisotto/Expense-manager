@@ -52,13 +52,13 @@ export function WeeklySummary({ month }: { month: YearMonth }) {
                 <th scope="col" className="py-2 font-medium">
                   Semana
                 </th>
-                <th scope="col" className="py-2 text-right font-medium">
+                <th scope="col" className="py-2 pl-4 text-right font-medium">
                   Días
                 </th>
-                <th scope="col" className="py-2 text-right font-medium">
+                <th scope="col" className="py-2 pl-4 text-right font-medium">
                   Total
                 </th>
-                <th scope="col" className="py-2 text-right font-medium">
+                <th scope="col" className="py-2 pl-4 text-right font-medium">
                   Promedio diario
                 </th>
               </tr>
@@ -74,11 +74,13 @@ export function WeeklySummary({ month }: { month: YearMonth }) {
                       </span>
                     )}
                   </th>
-                  <td className="py-2 text-right text-slate-600 tabular-nums">{week.dayCount}</td>
-                  <td className="py-2 text-right text-slate-900 tabular-nums">
+                  <td className="py-2 pl-4 text-right whitespace-nowrap text-slate-600 tabular-nums">
+                    {week.dayCount}
+                  </td>
+                  <td className="py-2 pl-4 text-right whitespace-nowrap text-slate-900 tabular-nums">
                     {formatAmount(week.total)}
                   </td>
-                  <td className="py-2 text-right text-slate-600 tabular-nums">
+                  <td className="py-2 pl-4 text-right whitespace-nowrap text-slate-600 tabular-nums">
                     {formatAmount(week.dailyAverage)}
                   </td>
                 </tr>
