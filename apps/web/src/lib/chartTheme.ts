@@ -10,12 +10,22 @@ export const CHART_COLORS = {
 };
 
 /**
- * Category colors: the first 5 slots of the validated categorical palette, in its order. No set
- * of more than 3 colors stays distinguishable for colorblind users across ALL pairs (and in a
- * pie any slice can sit next to any other), so color is never the only cue: slices carry
- * percentage labels, are separated by gaps, and the legend lists every value as text.
+ * Category colors: the 8 slots of the validated categorical palette, in its order (blue, orange,
+ * aqua, yellow, magenta, green, violet, red). No set of more than 3 colors stays distinguishable
+ * for colorblind users across ALL pairs (and in a pie any slice can sit next to any other), so
+ * color is never the only cue: slices carry percentage labels, are separated by gaps, and the
+ * legend lists every value as text.
  */
-export const CATEGORY_COLORS = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac"];
+export const CATEGORY_COLORS = [
+  "#257de0",
+  "#f47230",
+  "#00b894",
+  "#f2a600",
+  "#ee7fac",
+  "#008a17",
+  "#6a4ce2",
+  "#ec4647",
+];
 export const OTHER_CATEGORIES_COLOR = "#94a3b8"; // slate-400: neutral, for "Otras"
 
 const percentFormat = new Intl.NumberFormat("es-AR", {
