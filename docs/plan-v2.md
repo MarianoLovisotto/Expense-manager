@@ -1,7 +1,7 @@
 # Expense Manager v2 — Plan de migración
 
 > Documento de contexto y decisiones de arquitectura para la v2.
-> Última actualización: 10/12/2026.
+> Última actualización: 13/12/2026.
 
 ## 1. Contexto
 
@@ -292,8 +292,12 @@ GET    /api/stats/compare?a=YYYY-MM&b=YYYY-MM # comparación por categoría
 - [x] Migraciones aplicadas en el branch `production` de Neon.
 - [x] Revisar qué rama toma Vercel como producción: `main`.
 - [x] Diseño mobile (PR `feat/mobile`): barra de navegación fija abajo en el celular, márgenes responsivos y gráficos con más ancho útil (eje Y más angosto, menos padding).
-- [ ] Merge de `v2` a `main` y volver a poner `main` como rama por defecto en GitHub.
+- [x] Separación entre columnas en las tablas de números (PR `fix/table-spacing`): en el celular, un monto largo quedaba pegado a la columna vecina.
 - [ ] README de la v2 que explique la arquitectura, las decisiones y cómo correrla, y que mencione la v1 (tag `v1-vanilla`).
+- [ ] Merge de `v2` a `main` y volver a poner `main` como rama por defecto en GitHub. Desde ahí, Vercel despliega producción solo en cada merge.
+- [ ] Tag `v2.0.0` y release de GitHub con las notas de la v2.
+- [ ] Proteger `main` en GitHub: sin push directo, cambios solo por PR y con el CI aprobado.
+- [ ] Borrar la rama `v2` (la historia queda en `main` y la v1 en su tag).
 
 ### Etapa 6 — Mejoras (roadmap original de la v1 y nuevas)
 
@@ -409,7 +413,25 @@ main ──●──────────────────────
         feat/monorepo  feat/db  feat/auth  feat/expenses...
 ```
 
-Cada feature sale de `v2` en una rama `feat/*` y vuelve a `v2` con un PR. Al terminar, `v2` se mergea a `main`.
+**Hasta el MVP (Etapas 0 a 5):** cada feature sale de `v2` en una rama `feat/*` y vuelve a `v2` con un PR. Al terminar, `v2` se mergea a `main`.
+
+- **Por qué una rama larga:** la v2 es una reescritura completa y durante meses no fue usable, mientras que `main` tenía la v1 funcionando. Una rama de integración larga solo se justifica en un caso así (una reescritura o una migración que no puede entrar de a poco).
+- **Por qué cerrarla en el MVP:** desde que la v2 funciona y está en producción, mantenerla aparte solo tiene costos: cada cambio necesita un deploy de producción a mano, `main` muestra en GitHub una app que ya no es la real y, cuanto más se separan las ramas, más riesgoso es el merge final. Las etapas del roadmap son planificación del producto, no ramas de Git: lo que decide si algo entra en `main` es si funciona y se puede desplegar, no si el roadmap está completo.
+
+**Después del merge (GitHub Flow):**
+
+- `main` está siempre estable y es lo que está en producción.
+- Cada cambio sale de `main` en una rama corta (`feat/*`, `fix/*`, `refactor/*`, `docs/*`) y vuelve con un PR. Las ramas duran días, no meses.
+- El CI tiene que pasar para mergear, y cada merge despliega producción solo.
+- **`main` protegida en GitHub:** sin push directo y con el CI obligatorio, para que nadie (tampoco yo por un descuido) pueda romper producción salteando el proceso.
+- **Features grandes** (por ejemplo, los gastos recurrentes): no vuelven a una rama larga. Se parten en PRs que se pueden mergear solos (primero la migración y la API, después la pantalla: una API que todavía no usa ninguna pantalla no rompe nada). Si una parte visible tuviera que entrar sin terminar, se oculta con un _feature flag_.
+
+**Versiones (semantic versioning, con tags y releases de GitHub):**
+
+- `v1-vanilla`: la v1 (tag existente).
+- `v2.0.0`: el merge de `v2` a `main` (versión mayor nueva: otra arquitectura).
+- Versión menor (`v2.1.0`) cuando entra una feature, y parche (`v2.1.1`) para un fix.
+- Cada release lleva notas con lo que cambió.
 
 ### Montos, moneda e índices
 
