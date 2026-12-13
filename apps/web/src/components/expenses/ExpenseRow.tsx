@@ -59,37 +59,40 @@ export function ExpenseRow({ expense, categories, rules }: ExpenseRowProps) {
           <p className="truncate font-medium text-slate-900">{expense.description}</p>
           <p className="text-sm text-slate-500">{categoryName}</p>
         </div>
-        <div className="flex shrink-0 items-center gap-2">
+        {/* On phones the amount sits above the buttons, so the description keeps room to show. */}
+        <div className="flex shrink-0 flex-col items-end gap-1 sm:flex-row sm:items-center sm:gap-2">
           <span className="font-semibold text-slate-900 tabular-nums">
             {formatAmount(expense.amount)}
           </span>
-          {mode === "view" ? (
-            <>
-              <Button variant="ghost" onClick={() => setMode("edit")}>
-                Editar
-              </Button>
-              <Button
-                variant="ghost"
-                onClick={() => setMode("confirmDelete")}
-                className="text-red-600 hover:bg-red-50 hover:text-red-700"
-              >
-                Eliminar
-              </Button>
-            </>
-          ) : (
-            <>
-              <Button onClick={() => setMode("view")} disabled={deleteExpense.isPending}>
-                Cancelar
-              </Button>
-              <Button
-                variant="danger"
-                onClick={() => deleteExpense.mutate(expense.id)}
-                disabled={deleteExpense.isPending}
-              >
-                {deleteExpense.isPending ? "Eliminando…" : "Confirmar"}
-              </Button>
-            </>
-          )}
+          <div className="flex items-center gap-1 sm:gap-2">
+            {mode === "view" ? (
+              <>
+                <Button variant="ghost" onClick={() => setMode("edit")}>
+                  Editar
+                </Button>
+                <Button
+                  variant="ghost"
+                  onClick={() => setMode("confirmDelete")}
+                  className="text-red-600 hover:bg-red-50 hover:text-red-700"
+                >
+                  Eliminar
+                </Button>
+              </>
+            ) : (
+              <>
+                <Button onClick={() => setMode("view")} disabled={deleteExpense.isPending}>
+                  Cancelar
+                </Button>
+                <Button
+                  variant="danger"
+                  onClick={() => deleteExpense.mutate(expense.id)}
+                  disabled={deleteExpense.isPending}
+                >
+                  {deleteExpense.isPending ? "Eliminando…" : "Confirmar"}
+                </Button>
+              </>
+            )}
+          </div>
         </div>
       </div>
       {deleteExpense.isError && (

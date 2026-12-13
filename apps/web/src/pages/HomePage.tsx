@@ -44,7 +44,7 @@ export function HomePage() {
   const rules = rulesQuery.data;
 
   return (
-    <div className="grid gap-8 md:grid-cols-[minmax(0,22rem)_1fr]">
+    <div className="grid grid-cols-1 gap-8 md:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
       <section aria-label={`Calendario de ${formatMonth(month)}`} className="flex flex-col gap-4">
         <div className="flex items-center justify-between gap-2">
           <MonthPicker
