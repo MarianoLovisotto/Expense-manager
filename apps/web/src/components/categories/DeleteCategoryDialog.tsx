@@ -108,7 +108,7 @@ export function DeleteCategoryDialog({ category, categories, onClose }: DeleteCa
       onCancel={(event) => {
         if (isPending) event.preventDefault();
       }}
-      className="m-auto w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-lg backdrop:bg-slate-900/40"
+      className="m-auto w-[calc(100%-2rem)] max-w-md rounded-2xl border border-slate-200 bg-white p-5 shadow-lg backdrop:bg-slate-900/40 sm:p-6"
     >
       <h2 id={titleId} className="text-lg font-semibold text-slate-900">
         Eliminar «{category.name}»

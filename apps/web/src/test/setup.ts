@@ -18,6 +18,20 @@ HTMLDialogElement.prototype.close = function close(this: HTMLDialogElement) {
   this.dispatchEvent(new Event("close"));
 };
 
+// jsdom doesn't implement matchMedia either. Tests render as a wide screen: no query matches
+// except min-width ones, so useIsNarrowScreen() is false.
+window.matchMedia = (query: string) =>
+  ({
+    matches: query.includes("min-width"),
+    media: query,
+    onchange: null,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    addListener: () => {},
+    removeListener: () => {},
+    dispatchEvent: () => false,
+  }) as MediaQueryList;
+
 // Any request without a handler fails the test, so no test depends on an unmocked API.
 beforeAll(() => server.listen({ onUnhandledFrame: "error" }));
 afterEach(() => {

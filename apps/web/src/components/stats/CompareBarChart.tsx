@@ -1,9 +1,10 @@
 import type { CompareStats } from "@expense-manager/shared";
 import { Bar, BarChart, CartesianGrid, Legend, Tooltip, XAxis, YAxis } from "recharts";
-import { CHART_COLORS, formatCompactAmount } from "../../lib/chartTheme";
+import { CHART_COLORS } from "../../lib/chartTheme";
 import { formatMonthYear } from "../../lib/formatDates";
 import { formatAmount } from "../../lib/money";
 import { ResponsiveChart } from "./ResponsiveChart";
+import { useChartLayout } from "./useChartLayout";
 
 type Row = CompareStats["byCategory"][number];
 
@@ -14,6 +15,7 @@ type Row = CompareStats["byCategory"][number];
 export function CompareBarChart({ stats }: { stats: CompareStats }) {
   const labelA = formatMonthYear(stats.a.month);
   const labelB = formatMonthYear(stats.b.month);
+  const layout = useChartLayout();
   const data = stats.byCategory.map((row) => ({
     ...row,
     valueA: Number(row.totalA),
@@ -22,20 +24,20 @@ export function CompareBarChart({ stats }: { stats: CompareStats }) {
 
   return (
     <ResponsiveChart height={280}>
-      <BarChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: 8 }} barGap={2}>
+      <BarChart data={data} margin={layout.margin} barGap={2}>
         <CartesianGrid vertical={false} stroke={CHART_COLORS.grid} />
         <XAxis
           dataKey="name"
           tickLine={false}
           axisLine={false}
-          tick={{ fill: CHART_COLORS.axis, fontSize: 12 }}
+          tick={{ fill: CHART_COLORS.axis, fontSize: layout.fontSize }}
         />
         <YAxis
           tickLine={false}
           axisLine={false}
-          tick={{ fill: CHART_COLORS.axis, fontSize: 12 }}
-          tickFormatter={formatCompactAmount}
-          width={72}
+          tick={{ fill: CHART_COLORS.axis, fontSize: layout.fontSize }}
+          tickFormatter={layout.formatYAxis}
+          width={layout.yAxisWidth}
         />
         <Tooltip
           cursor={{ fill: "rgba(148, 163, 184, 0.15)" }}

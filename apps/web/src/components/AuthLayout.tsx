@@ -11,7 +11,7 @@ export function AuthLayout({ title, children, footer }: AuthLayoutProps) {
         <p className="mb-6 text-center text-sm font-semibold tracking-wide text-emerald-700 uppercase">
           Expense Manager
         </p>
-        <div className="rounded-2xl border border-slate-200 bg-white p-8 shadow-sm">
+        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
           <h1 className="mb-6 text-2xl font-bold text-slate-900">{title}</h1>
           {children}
         </div>
