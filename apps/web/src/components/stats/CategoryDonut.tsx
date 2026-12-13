@@ -1,64 +1,12 @@
 import type { Category, CategoryTotal } from "@expense-manager/shared";
 import { Cell, Pie, PieChart, Tooltip } from "recharts";
-import { CATEGORY_COLORS, OTHER_CATEGORIES_COLOR, formatPercent } from "../../lib/chartTheme";
-import { formatAmount, sumAmounts } from "../../lib/money";
+import { formatPercent } from "../../lib/chartTheme";
+import { formatAmount } from "../../lib/money";
 import { ResponsiveChart } from "./ResponsiveChart";
+import { buildSlices, type Slice } from "./categorySlices";
 
-const MAX_SLICES = 5;
 // Slices smaller than this get no label on the chart (they'd overlap); the legend has them all.
 const MIN_LABELED_PERCENT = 5;
-
-type Slice = {
-  key: string;
-  name: string;
-  total: string;
-  percentage: string;
-  color: string;
-  grouped: CategoryTotal[]; // only for "Otras"
-};
-
-/**
- * Color follows the category, not its rank: each category gets a palette slot from its position
- * in the user's category list (stable, ordered by id), so "Comida" keeps its color every month.
- * Categories without a slot (beyond the 8th) are grouped into "Otras" with the top-5 overflow.
- */
-function buildSlices(breakdown: CategoryTotal[], categories: Category[]): Slice[] {
-  const colorOf = new Map(
-    categories.slice(0, CATEGORY_COLORS.length).map((c, i) => [c.id, CATEGORY_COLORS[i]!]),
-  );
-  const visible: Slice[] = [];
-  const rest: CategoryTotal[] = [];
-  for (const category of breakdown) {
-    const color = colorOf.get(category.categoryId);
-    if (visible.length < MAX_SLICES && color)
-      visible.push({ ...category, key: category.categoryId, color, grouped: [] });
-    else rest.push(category);
-  }
-
-  // "Otras" holding a single category says nothing: show that category instead, if it has a color.
-  const [onlyRest] = rest;
-  const onlyRestColor = onlyRest && colorOf.get(onlyRest.categoryId);
-  if (rest.length === 1 && onlyRest && onlyRestColor) {
-    return [
-      ...visible,
-      { ...onlyRest, key: onlyRest.categoryId, color: onlyRestColor, grouped: [] },
-    ];
-  }
-  if (rest.length === 0) return visible;
-
-  return [
-    ...visible,
-    {
-      key: "others",
-      name: "Otras",
-      total: sumAmounts(rest.map((c) => c.total)),
-      // Display only: the exact percentages are added as numbers just to show a rounded value.
-      percentage: String(rest.reduce((sum, c) => sum + Number(c.percentage), 0)),
-      color: OTHER_CATEGORIES_COLOR,
-      grouped: rest,
-    },
-  ];
-}
 
 type CategoryDonutProps = { breakdown: CategoryTotal[]; categories: Category[] };
 
