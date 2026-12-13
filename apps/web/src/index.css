@@ -1,0 +1,9 @@
+@import "tailwindcss";
+
+@layer base {
+  /* The page background lives on <html>, not on a wrapper div: anything outside the layout
+     (iOS overscroll bounce, areas around the app) shows the same gray instead of white. */
+  html {
+    @apply bg-slate-50;
+  }
+}

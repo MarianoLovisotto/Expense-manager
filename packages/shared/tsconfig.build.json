@@ -1,0 +1,11 @@
+{
+  // Emits the JavaScript that Node loads in production (see "exports" in package.json).
+  // Types are read from src/ directly, so no declarations are emitted.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "rootDir": "src",
+    "outDir": "dist"
+  },
+  "exclude": ["src/**/*.test.ts"]
+}
