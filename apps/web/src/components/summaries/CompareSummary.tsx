@@ -46,13 +46,13 @@ export function CompareSummary({ a, b }: { a: YearMonth; b: YearMonth }) {
                   <th scope="col" className="py-2 font-medium">
                     Categoría
                   </th>
-                  <th scope="col" className="py-2 text-right font-medium">
+                  <th scope="col" className="py-2 pl-4 text-right font-medium">
                     {labelA}
                   </th>
-                  <th scope="col" className="py-2 text-right font-medium">
+                  <th scope="col" className="py-2 pl-4 text-right font-medium">
                     {labelB}
                   </th>
-                  <th scope="col" className="py-2 text-right font-medium">
+                  <th scope="col" className="py-2 pl-4 text-right font-medium">
                     Diferencia
                   </th>
                 </tr>
@@ -63,13 +63,13 @@ export function CompareSummary({ a, b }: { a: YearMonth; b: YearMonth }) {
                     <th scope="row" className="py-2 text-left font-normal text-slate-900">
                       {row.name}
                     </th>
-                    <td className="py-2 text-right text-slate-600 tabular-nums">
+                    <td className="py-2 pl-4 text-right whitespace-nowrap text-slate-600 tabular-nums">
                       {formatAmount(row.totalA)}
                     </td>
-                    <td className="py-2 text-right text-slate-600 tabular-nums">
+                    <td className="py-2 pl-4 text-right whitespace-nowrap text-slate-600 tabular-nums">
                       {formatAmount(row.totalB)}
                     </td>
-                    <td className="py-2 text-right text-slate-900 tabular-nums">
+                    <td className="py-2 pl-4 text-right whitespace-nowrap text-slate-900 tabular-nums">
                       {formatSignedAmount(row.difference)}
                     </td>
                   </tr>
