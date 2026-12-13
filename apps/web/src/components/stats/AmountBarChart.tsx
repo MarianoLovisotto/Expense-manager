@@ -1,7 +1,8 @@
 import { Bar, BarChart, CartesianGrid, Cell, Tooltip, XAxis, YAxis } from "recharts";
-import { CHART_COLORS, formatCompactAmount } from "../../lib/chartTheme";
+import { CHART_COLORS } from "../../lib/chartTheme";
 import { formatAmount } from "../../lib/money";
 import { ResponsiveChart } from "./ResponsiveChart";
+import { useChartLayout } from "./useChartLayout";
 
 export type AmountBar = {
   key: string;
@@ -32,26 +33,27 @@ export function AmountBarChart({
   selectedKey,
   onSelect,
 }: AmountBarChartProps) {
+  const layout = useChartLayout();
   const chartData = data.map((bar) => ({ ...bar, value: Number(bar.amount) }));
 
   return (
     <div>
       <ResponsiveChart height={height}>
-        <BarChart data={chartData} margin={{ top: 8, right: 8, bottom: 0, left: 8 }}>
+        <BarChart data={chartData} margin={layout.margin}>
           <CartesianGrid vertical={false} stroke={CHART_COLORS.grid} />
           <XAxis
             dataKey="label"
             tickLine={false}
             axisLine={false}
-            tick={{ fill: CHART_COLORS.axis, fontSize: 12 }}
+            tick={{ fill: CHART_COLORS.axis, fontSize: layout.fontSize }}
             interval="preserveStartEnd"
           />
           <YAxis
             tickLine={false}
             axisLine={false}
-            tick={{ fill: CHART_COLORS.axis, fontSize: 12 }}
-            tickFormatter={formatCompactAmount}
-            width={72}
+            tick={{ fill: CHART_COLORS.axis, fontSize: layout.fontSize }}
+            tickFormatter={layout.formatYAxis}
+            width={layout.yAxisWidth}
           />
           <Tooltip
             cursor={{ fill: "rgba(148, 163, 184, 0.15)" }}

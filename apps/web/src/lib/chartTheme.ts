@@ -40,3 +40,14 @@ export function formatPercent(percentage: string) {
 export function formatCompactAmount(value: number) {
   return compactCurrency.format(value);
 }
+
+const compactNumber = new Intl.NumberFormat("es-AR", {
+  notation: "compact",
+  minimumFractionDigits: 0,
+  maximumFractionDigits: 1,
+});
+
+/** Axis ticks on phones, where width is scarce: 150000 → "150 k" (tooltips keep the "$"). */
+export function formatCompactNumber(value: number) {
+  return compactNumber.format(value);
+}
