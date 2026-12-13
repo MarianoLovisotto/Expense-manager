@@ -291,7 +291,7 @@ GET    /api/stats/compare?a=YYYY-MM&b=YYYY-MM # comparación por categoría
 - [x] Configurar `BETTER_AUTH_URL` y `BETTER_AUTH_SECRET` de producción.
 - [x] Migraciones aplicadas en el branch `production` de Neon.
 - [x] Revisar qué rama toma Vercel como producción: `main`.
-- [ ] Diseño mobile (PR `feat/mobile`): barra de navegación fija abajo en el celular, márgenes responsivos y gráficos con más ancho útil (eje Y más angosto, menos padding).
+- [x] Diseño mobile (PR `feat/mobile`): barra de navegación fija abajo en el celular, márgenes responsivos y gráficos con más ancho útil (eje Y más angosto, menos padding).
 - [ ] Merge de `v2` a `main` y volver a poner `main` como rama por defecto en GitHub.
 - [ ] README de la v2 que explique la arquitectura, las decisiones y cómo correrla, y que mencione la v1 (tag `v1-vanilla`).
 
@@ -358,6 +358,15 @@ Al registrarse, cada usuario recibe sus propias categorías por defecto (food, t
 - **Validación de variables al arrancar:** en el primer deploy de producción, `BETTER_AUTH_URL` tenía un valor inválido. `env.ts` frenó la app al iniciar con `{ BETTER_AUTH_URL: ['Invalid URL'] }` en el log (solo el nombre, nunca el valor), en vez de fallar más tarde con un error confuso.
 - **Sin `X-Powered-By`:** la API no anuncia que usa Express.
 - **Migraciones de producción:** se aplican a mano con `npm run db:migrate`, pasando la URL directa del branch `production` solo a esa ejecución (`read -rs`, sin tocar `.env` y sin que quede en el historial). `process.loadEnvFile` no pisa una variable que ya existe en la terminal.
+
+### Diseño mobile
+
+- **Navegación:** en el celular, una barra fija abajo con los 4 links (ícono y texto), al alcance del pulgar: el estándar de las apps móviles. El encabezado se queda con el nombre y "Cerrar sesión". Desde tablet (`md`), la navegación vuelve al encabezado. Hay un solo `<nav>` visible a la vez.
+- **Bordes blancos al deslizar:** el encabezado no entraba en 375 px y la home se ensanchaba por la fila de un gasto (una grilla de una columna se estira al ancho mínimo de su contenido; con `grid-cols-1`, que es `minmax(0, 1fr)`, nunca supera el ancho disponible). El fondo pasó del `div` principal a `<html>`, así el rebote de iOS tampoco muestra blanco. Los desbordes se corrigieron donde se originaban, sin tapar nada con `overflow-x: hidden`.
+- **Gráficos con más ancho útil:** en el celular el eje Y pasa de 72 a 40 px y muestra `150 k` en lugar de `$150 k` (el tooltip y la tabla mantienen el monto exacto con el signo pesos), con márgenes y padding más chicos. El área de "Gastos por día" pasó de ~207 a ~307 px.
+- **Detección del ancho en JavaScript** (`useMediaQuery` con `useSyncExternalStore`): Recharts recibe tamaños como props y no puede usar las clases responsivas de Tailwind. El resto del diseño responsivo es CSS.
+- **Detalles:** las tarjetas de estadísticas no cortan un monto con "…" (lo pasan de línea), en el celular la fila de un gasto pone el monto arriba de los botones, `viewport-fit=cover` y `env(safe-area-inset-bottom)` dejan la barra por encima del indicador de inicio del iPhone, y el contenido tiene espacio abajo para que la barra no lo tape.
+- **Verificación:** Chrome headless con 375 × 812 y pantalla táctil, contra la app local y el branch `dev`. Un script recorre cada pantalla, compara el ancho del documento con el de la pantalla, lista los elementos que se pasan y saca capturas. También se revisó que en escritorio no cambiara nada.
 
 ### ESM nativo de Node en la API y en `shared`
 
