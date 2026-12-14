@@ -57,7 +57,9 @@ export function CompareBarChart({ stats }: { stats: CompareStats }) {
             );
           }}
         />
-        <Legend wrapperStyle={{ fontSize: 13, color: "#334155" }} />
+        {/* Recharts sorts legend items alphabetically by default, which would put "Noviembre"
+            before "Octubre" whatever their order. Sorting by dataKey keeps month A first. */}
+        <Legend itemSorter="dataKey" wrapperStyle={{ fontSize: 13, color: "#334155" }} />
         <Bar
           dataKey="valueA"
           name={labelA}
