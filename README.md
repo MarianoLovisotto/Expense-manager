@@ -8,6 +8,22 @@ A full-stack personal expense tracker: log what you spend day by day, let the ap
 
 This is the second version of the project. The first one was a vanilla JavaScript app that stored everything in `localStorage` (see [History](#history-v1)). Version 2 rebuilds it as a TypeScript monorepo with a REST API, a relational database, real authentication and a public deploy.
 
+## Screenshots
+
+The screenshots use sample data from a demo account.
+
+![Statistics page: monthly total, daily average, top category, highest expense, spending per day and the breakdown by category](docs/screenshots/statistics.jpg)
+
+| Daily log                                                                                                                        | Month comparison                                                                                                    |
+| -------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| ![Home page: monthly calendar with the days that have expenses, and the expenses of the selected day](docs/screenshots/home.jpg) | ![Comparison of October and November by category, as a grouped bar chart and a table](docs/screenshots/compare.jpg) |
+
+<p align="center">
+  <img src="docs/screenshots/mobile-home.jpg" alt="Home page on a phone, with the bottom tab bar" width="280">
+  &nbsp;&nbsp;
+  <img src="docs/screenshots/mobile-statistics.jpg" alt="Breakdown by category on a phone" width="280">
+</p>
+
 ## Features
 
 - **Daily log:** a monthly calendar that marks the days with expenses, the list for the selected day, and a form to add, edit and delete expenses.
