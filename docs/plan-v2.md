@@ -293,11 +293,14 @@ GET    /api/stats/compare?a=YYYY-MM&b=YYYY-MM # comparación por categoría
 - [x] Revisar qué rama toma Vercel como producción: `main`.
 - [x] Diseño mobile (PR `feat/mobile`): barra de navegación fija abajo en el celular, márgenes responsivos y gráficos con más ancho útil (eje Y más angosto, menos padding).
 - [x] Separación entre columnas en las tablas de números (PR `fix/table-spacing`): en el celular, un monto largo quedaba pegado a la columna vecina.
-- [ ] README de la v2 que explique la arquitectura, las decisiones y cómo correrla, y que mencione la v1 (tag `v1-vanilla`).
-- [ ] Merge de `v2` a `main` y volver a poner `main` como rama por defecto en GitHub. Desde ahí, Vercel despliega producción solo en cada merge.
-- [ ] Tag `v2.0.0` y release de GitHub con las notas de la v2.
-- [ ] Proteger `main` en GitHub: sin push directo, cambios solo por PR y con el CI aprobado.
-- [ ] Borrar la rama `v2` (la historia queda en `main` y la v1 en su tag).
+- [x] Dona por categoría (PR `fix/donut-grouping`): las 5 categorías más grandes tienen su porción aunque las haya creado el usuario, con la paleta validada completa (8 colores).
+- [x] README de la v2 que explique la arquitectura, las decisiones y cómo correrla, y que mencione la v1 (tag `v1-vanilla`). Licencia MIT.
+- [x] Merge de `v2` a `main` y volver a poner `main` como rama por defecto en GitHub. Desde ahí, Vercel despliega producción solo en cada merge.
+- [x] Tag `v2.0.0` y release de GitHub con las notas de la v2.
+- [x] Proteger `main` en GitHub con un ruleset: sin borrarla ni force push, cambios solo por PR (0 aprobaciones, porque GitHub no deja aprobar un PR propio) y con el job `check` del CI obligatorio.
+- [x] Borrar la rama `v2` (la historia queda en `main` y la v1 en su tag).
+- [x] Leyenda de la comparación en el orden de los meses (PR `fix/compare-legend`), el primer PR que pasó por la protección de `main`.
+- [x] Capturas en el README (cuenta demo con datos de ejemplo, escritorio y celular) y el CI sin la rama `v2`.
 
 ### Etapa 6 — Mejoras (roadmap original de la v1 y nuevas)
 
@@ -350,7 +353,7 @@ Al registrarse, cada usuario recibe sus propias categorías por defecto (food, t
 ### Deploy en Vercel
 
 - **Dos proyectos** sobre el mismo repo: `expense-manager-api` (Root Directory `apps/api`, preset Express) y `expense-manager-web` (`apps/web`, preset Vite). Los dos con "Include files outside the root directory" (el build necesita `packages/shared`) y Node 22, igual que el CI (`engines` en cada `package.json`; Vercel usa Node 26 por defecto).
-- **Rama de producción: `main`.** `v2` y las `feat/*` generan previews. Hasta el merge final, la producción se despliega a mano desde la rama de trabajo, con `target: production` explícito.
+- **Rama de producción: `main`.** Cada merge a `main` despliega producción solo, y las demás ramas generan previews. Antes del merge de `v2` a `main` (versión `v2.0.0`), la producción se desplegaba a mano desde la rama de trabajo, con `target: production` explícito.
 - **Ojo:** un deploy creado por la API de Vercel sin `target` salió como producción aunque el proyecto rastrea `main`. Los deploys de Git y los creados desde el panel sí respetan la rama de producción.
 - **Variables por entorno**, cargadas a mano en el panel (nunca pasan por el chat ni por el repo):
   - **Preview** de la API: `DATABASE_URL` del branch `dev` de Neon, un `BETTER_AUTH_SECRET` propio y `BETTER_AUTH_URL` provisoria.
