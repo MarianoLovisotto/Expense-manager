@@ -4,12 +4,13 @@ import { NavLink, Outlet, useNavigate } from "react-router";
 import { authClient } from "../lib/authClient";
 import { Button } from "./Button";
 import { DemoNotice } from "./DemoNotice";
-import { ChartIcon, HomeIcon, SummaryIcon, TagIcon } from "./NavIcons";
+import { ChartIcon, HomeIcon, RepeatIcon, SummaryIcon, TagIcon } from "./NavIcons";
 
 const NAV_LINKS = [
   { to: "/", label: "Inicio", Icon: HomeIcon },
   { to: "/statistics", label: "Estadísticas", Icon: ChartIcon },
   { to: "/summaries", label: "Resúmenes", Icon: SummaryIcon },
+  { to: "/recurring", label: "Recurrentes", Icon: RepeatIcon },
   { to: "/categories", label: "Categorías", Icon: TagIcon },
 ];
 
@@ -57,7 +58,7 @@ export function AppLayout() {
                   to={to}
                   end
                   className={({ isActive }) =>
-                    `rounded-lg px-3 py-1.5 text-sm font-medium ${
+                    `rounded-lg px-3 py-1.5 text-sm font-medium whitespace-nowrap ${
                       isActive
                         ? "bg-emerald-50 text-emerald-700"
                         : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
@@ -75,10 +76,12 @@ export function AppLayout() {
               // On phones the header has room for "Salir" only; the label keeps the full name.
               <Button onClick={() => leave("/login")} aria-label="Salir de la demo">
                 <span className="md:hidden">Salir</span>
-                <span className="hidden md:inline">Salir de la demo</span>
+                <span className="hidden whitespace-nowrap md:inline">Salir de la demo</span>
               </Button>
             ) : (
-              <Button onClick={() => leave("/login")}>Cerrar sesión</Button>
+              <Button onClick={() => leave("/login")}>
+                <span className="whitespace-nowrap">Cerrar sesión</span>
+              </Button>
             )}
           </div>
         </div>
@@ -94,7 +97,7 @@ export function AppLayout() {
         aria-label="Principal"
         className="fixed inset-x-0 bottom-0 z-10 border-t border-slate-200 bg-white pb-[env(safe-area-inset-bottom)] md:hidden"
       >
-        <ul className="grid grid-cols-4">
+        <ul className="grid grid-cols-5">
           {NAV_LINKS.map(({ to, label, Icon }) => (
             <li key={to}>
               <NavLink

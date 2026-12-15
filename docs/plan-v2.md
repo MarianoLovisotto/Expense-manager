@@ -306,9 +306,9 @@ GET    /api/stats/compare?a=YYYY-MM&b=YYYY-MM # comparación por categoría
 
 - [ ] Login con Google.
 - [x] Usuario demo con acceso en un clic (PR `feat/demo-user`): una cuenta por visitante, con datos de ejemplo alrededor del "hoy" del cliente, que se borra a las 24 h sin procesos programados. Ver sección 10, "Usuario demo".
-- [ ] **Gastos recurrentes previstos** (por ejemplo, "pádel, $15.000, todos los viernes" o "alquiler, el 10 de cada mes"). Una regla de repetición (descripción, monto estimado, categoría, frecuencia semanal o mensual, fecha de inicio) genera **previstos**, que aparecen recién cuando llega su fecha, nunca antes. El usuario los confirma con un clic (pudiendo corregir el monto) o los descarta, y solo al confirmarlos pasan a ser gastos reales y cuentan en las estadísticas. Ver sección 10, "Gastos recurrentes".
+- [x] **Gastos recurrentes previstos** (por ejemplo, "pádel, $15.000, todos los viernes" o "alquiler, el 10 de cada mes"). Una regla de repetición (descripción, monto estimado, categoría, frecuencia semanal o mensual, fecha de inicio) genera **previstos**, que aparecen recién cuando llega su fecha, nunca antes. El usuario los confirma con un clic (pudiendo corregir el monto) o los descarta, y solo al confirmarlos pasan a ser gastos reales y cuentan en las estadísticas. Ver sección 10, "Gastos recurrentes".
   - [x] PR `feat/recurring-api`: migración, esquemas en `shared`, CRUD de reglas, previstos pendientes, confirmar y descartar.
-  - [ ] PR `feat/recurring-ui`: página "Recurrentes" y bloque "Pendientes de confirmar" en la home.
+  - [x] PR `feat/recurring-ui`: página "Recurrentes" y bloque "Pendientes de confirmar" en la home.
 - [ ] **Promedio de gasto variable** (sin los recurrentes), una vez que existan los recurrentes: muestra el gasto de un día normal sin que el alquiler o los servicios inflen el promedio.
 - [ ] Tendencias de gasto y detección de gastos chicos frecuentes.
 - [ ] Colores dinámicos por categoría.
@@ -647,6 +647,15 @@ Las tablas propias (`categories`, `expenses`) usan `DEFAULT uuidv7()`, nativo de
 - **Endpoints:** `GET /api/recurring-rules`, `POST`, `PATCH /:id` y `DELETE /:id` para las reglas; `GET /pending?today=` para los previstos; `POST /:id/confirm` (`{ date, today, amount? }`) y `POST /:id/dismiss` (`{ date, today }`). Como siempre, el "hoy" lo manda el cliente.
 - **Dónde se ven:** un bloque "Pendientes de confirmar" arriba en la home (fecha, descripción, monto, Confirmar y Descartar) y una página propia, **"Recurrentes"**, para las reglas: en el celular la barra pasa a tener 5 pestañas.
 - **Dos PRs que se pueden mergear solos:** primero la migración y la API (ninguna pantalla la usa todavía, así que no rompe nada) y después la interfaz.
+- **Interfaz:**
+  - **"Pendientes de confirmar"** aparece arriba en la home solo si hay previstos (sin un bloque vacío todos los días). Muestra los 5 más viejos y un botón "Ver los N pendientes": después de dos meses sin abrir la app, la lista no empuja el calendario fuera de la pantalla.
+  - **Confirmar es un clic** con el monto estimado. "Otro monto" abre un campo en la misma fila, precargado con el estimado, para el caso de una factura que vino distinta. Descartar no pide confirmación: es un previsto, no un gasto.
+  - **Confirmar invalida también los gastos y las estadísticas** (es un gasto nuevo); descartar, solo los recurrentes.
+  - **Formulario de la regla:** el selector del día cambia entre "Día de la semana" y "Día del mes" según la frecuencia, y al cambiar la frecuencia se sugiere el día de la fecha de inicio. Con un día mayor a 28 se avisa que en los meses cortos cae el último día. Con historia, "Desde" queda de solo lectura (`readOnly` y no `disabled`, porque react-hook-form descarta el valor de los campos deshabilitados) y un aviso explica que el día nuevo rige desde mañana.
+  - **Editar manda solo lo que cambió** (`buildRulePatch`): frecuencia y día siempre juntos, y la fecha de inicio solo si la regla no tiene historia.
+  - **Las reglas se ordenan por descripción:** al cambiar el día de una regla con historia nace una regla nueva (con otro `id`), y ordenar por `id` la movía al final de la lista.
+  - **Borrar una categoría:** el modal dice qué tiene ("3 gastos y 1 gasto recurrente") y mueve todo junto.
+  - **Encabezado:** con la quinta pestaña, el aviso de la demo pasa a ser la etiqueta "Demo" también en escritorio (en 1280 px el texto completo partía en dos líneas los botones del encabezado).
 
 ### Orden de la Etapa 1
 
