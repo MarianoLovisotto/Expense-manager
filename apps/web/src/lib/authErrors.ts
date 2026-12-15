@@ -6,6 +6,7 @@ const MESSAGES: Record<string, string> = {
   INVALID_EMAIL: "El email no es válido",
   PASSWORD_TOO_SHORT: "La contraseña es demasiado corta",
   PASSWORD_TOO_LONG: "La contraseña es demasiado larga",
+  DEMO_UNAVAILABLE: "La demo no está disponible en este momento. Probá más tarde.",
 };
 
 type AuthError = { code?: string | undefined; status?: number | undefined };
