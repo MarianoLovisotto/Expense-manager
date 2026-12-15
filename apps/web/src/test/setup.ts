@@ -1,6 +1,6 @@
 import "@testing-library/jest-dom/vitest";
 import { cleanup } from "@testing-library/react";
-import { afterAll, afterEach, beforeAll } from "vitest";
+import { afterAll, afterEach } from "vitest";
 import { server } from "./server";
 
 // The app calls fetch("/api/..."): browsers resolve relative URLs against the page, but Node's
@@ -33,7 +33,10 @@ window.matchMedia = (query: string) =>
   }) as MediaQueryList;
 
 // Any request without a handler fails the test, so no test depends on an unmocked API.
-beforeAll(() => server.listen({ onUnhandledFrame: "error" }));
+// Started here and not in beforeAll: setup files run before the test file imports the app, and
+// Better Auth's client keeps the global fetch it finds when it's created. Patched any later, its
+// requests would skip MSW and hit the network.
+server.listen({ onUnhandledFrame: "error" });
 afterEach(() => {
   cleanup();
   server.resetHandlers();

@@ -1,7 +1,7 @@
 # Expense Manager v2 — Plan de migración
 
 > Documento de contexto y decisiones de arquitectura para la v2.
-> Última actualización: 13/12/2026.
+> Última actualización: 14/12/2026.
 
 ## 1. Contexto
 
@@ -305,7 +305,7 @@ GET    /api/stats/compare?a=YYYY-MM&b=YYYY-MM # comparación por categoría
 ### Etapa 6 — Mejoras (roadmap original de la v1 y nuevas)
 
 - [ ] Login con Google.
-- [ ] Usuario demo con acceso en un clic, con seed de datos de ejemplo y reseteo.
+- [x] Usuario demo con acceso en un clic (PR `feat/demo-user`): una cuenta por visitante, con datos de ejemplo alrededor del "hoy" del cliente, que se borra a las 24 h sin procesos programados. Ver sección 10, "Usuario demo".
 - [ ] **Gastos recurrentes previstos** (por ejemplo, "pádel, $15.000, todos los viernes" o "alquiler, el 10 de cada mes"). Una regla de repetición (descripción, monto estimado, categoría, frecuencia semanal o mensual, fecha de inicio) genera **previstos**, que aparecen recién cuando llega su fecha, nunca antes. El usuario los confirma con un clic (pudiendo corregir el monto) o los descarta, y solo al confirmarlos pasan a ser gastos reales y cuentan en las estadísticas. Las fechas previstas se calculan al consultar el mes, sin procesos programados; cada confirmación guarda regla y fecha con un índice único para no duplicarse.
 - [ ] **Promedio de gasto variable** (sin los recurrentes), una vez que existan los recurrentes: muestra el gasto de un día normal sin que el alquiler o los servicios inflen el promedio.
 - [ ] Tendencias de gasto y detección de gastos chicos frecuentes.
@@ -562,6 +562,7 @@ Se evaluó mostrar la mediana junto al promedio, porque un gasto grande (el alqu
 - **Después de cada mutación se invalida la query** en lugar de editar la cache a mano. El servidor sigue siendo la fuente de verdad (orden, `trim` del nombre), a cambio de un GET extra.
 - **Sin reintentos para los 4xx:** un 401, un 404 o un error de validación no se arreglan reintentando. Los errores de red y los 5xx se reintentan dos veces.
 - **Al cerrar sesión se vacía la cache** (`queryClient.clear()`): si entra otro usuario en la misma pestaña, no ve ni por un instante los datos del anterior.
+- **Antes de navegar al login se espera a que `useSession` se entere** (`await refetch()`). `signOut` solo dispara la recarga de la sesión en segundo plano: si se navega antes, `GuestRoute` todavía ve al usuario, rebota a la home y sus consultas fallan con 401. Lo detectó la prueba e2e del usuario demo.
 - **Borrar una categoría:** el front intenta el `DELETE` sin saber si la categoría tiene gastos. Si recibe `409 CATEGORY_HAS_EXPENSES`, el modal pide el destino (la comodín viene preseleccionada) o permite crear una categoría nueva, y vuelve a llamar con `moveTo`.
 - **Modal con `<dialog>` nativo:** `showModal()` resuelve el foco atrapado, el cierre con Escape y el fondo inerte, sin librerías extra.
 
@@ -605,13 +606,27 @@ Las tablas propias (`categories`, `expenses`) usan `DEFAULT uuidv7()`, nativo de
 - Contraseña: mínimo 8 caracteres (el valor por defecto de Better Auth). La verificación de email y la recuperación de contraseña quedan para más adelante: requieren un servicio de envío de mails.
 - Los endpoints de `/api/auth/*` responden errores con el formato propio de Better Auth (`{ message, code }`). El resto de la API usa `{ error: { code, message } }`.
 
+### Usuario demo
+
+- **Una cuenta por visitante, no una compartida:** cada clic en "Probar la demo" crea un usuario nuevo con datos de ejemplo. Nadie ve ni pisa lo que cargó otro, y no hace falta resetear nada.
+- **Plugin `anonymous` de Better Auth:** crea el usuario (con `is_anonymous = true`, migración `0002`), un email que nadie tiene (`temp-…@demo.invalid`; `.invalid` es un dominio reservado, RFC 2606) y sin contraseña, e inicia la sesión como cualquier login: chequeo de origen, rate limit y cookie httpOnly. Crear la sesión a mano habría sido reescribir lo más delicado de la autenticación. La columna se llama como la define el plugin (`is_anonymous`), no `is_demo`: renombrarla obligaría a configurarlo y el nombre del código no coincidiría con su documentación.
+- **Dos pasos:** `POST /api/auth/sign-in/anonymous` (Better Auth crea la cuenta) y `POST /api/demo/seed` con `{ today }` (nuestra API la llena). El endpoint de Better Auth no recibe datos propios, y así cada parte hace lo suyo.
+- **Datos de ejemplo** (`demoData.ts`): el mes en curso y los dos anteriores vistos desde el "hoy" del cliente, así el demo nunca muestra datos viejos. Nada queda después de hoy, un día 31 pasa al último día de un mes corto, y se agregan Supermercado, Salud y Hogar para que la dona agrupe en "Otras". También se cargan las reglas, así el formulario autocategoriza mientras el visitante prueba.
+- **Carga atómica e idempotente:** una transacción interactiva (`txDb`) que bloquea la fila del usuario (`FOR UPDATE`) y no hace nada si ya tiene gastos. Un reintento no duplica datos, y solo las cuentas demo pueden cargarlos (`403 NOT_A_DEMO_ACCOUNT`).
+- **Limpieza sin procesos programados:** un hook `before` de Better Auth, antes de crear cada demo, borra los que tienen más de 24 h (`DEMO_LIFETIME_HOURS` en `shared`, que también usa el aviso del front). Se borran en cascada sus sesiones y datos; quien tenga uno vencido abierto recibe un 401 y vuelve al login.
+- **Tope de 200 demos activos** (`503 DEMO_UNAVAILABLE`): un rate limit en memoria contaría por instancia de Vercel, el conteo en la base vale para todas. No es exacto ante pedidos simultáneos (contar y crear son dos sentencias), y no hace falta: frena un script que cree demos en bucle.
+- **"Salir de la demo" borra la cuenta en el momento** (`deleteAnonymousUser`): sin contraseña nadie puede volver a entrar, así que no tiene sentido esperar las 24 h. "Crear cuenta" hace lo mismo y lleva al registro.
+- **Front:** el botón está en el login. `GuestRoute` permite retener la redirección mientras se cargan los datos, porque al iniciar sesión `useSession` se actualiza y el visitante vería por un momento la cuenta vacía. Si la carga falla, se queda en el login con el error, y el reintento solo vuelve a cargar los datos, sin crear otra cuenta.
+- **Aviso arriba a la derecha:** en escritorio, "Cuenta demo · se borra en 24 h" y "Crear cuenta". En el celular el encabezado no tiene lugar, así que es una etiqueta "Demo" que abre el detalle (`<details>` nativo, accesible sin código extra).
+- **Tests:** en los tests del front, MSW arranca al cargar el setup y no en `beforeAll`, porque el cliente de Better Auth guarda el `fetch` global al crearse. Y en modo test Better Auth no chequea el origen, así que esa protección no se puede probar con Supertest.
+
 ### Orden de la Etapa 1
 
 El schema de dominio tiene claves foráneas a la tabla `"user"`, que es de Better Auth. Por eso el schema de las tablas de auth se genera en la Etapa 1, para que la primera migración sea coherente. La configuración del handler, el middleware y las pantallas siguen en la Etapa 2.
 
 ### Seed
 
-Como las categorías son por usuario, no hay categorías globales que sembrar: se crean con una función al registrarse (Etapa 2). El usuario demo necesita Better Auth para guardar la contraseña con hash, así que pasa a la Etapa 6, junto con el acceso en un clic.
+Como las categorías son por usuario, no hay categorías globales que sembrar: se crean con una función al registrarse (Etapa 2). El usuario demo necesita Better Auth para guardar la contraseña con hash, así que pasa a la Etapa 6, junto con el acceso en un clic. Al final se resolvió con cuentas sin contraseña, una por visitante: ver "Usuario demo".
 
 ### Idioma del proyecto
 

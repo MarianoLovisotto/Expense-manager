@@ -26,9 +26,19 @@ export async function createTestUser(name = "Test") {
     .set("Origin", ORIGIN)
     .send({ name, email, password: "password123" });
   expect(res.status, JSON.stringify(res.body)).toBe(200);
-  const id = (res.body as { user: { id: string } }).user.id;
-  createdUserIds.push(id);
+  return clientFor(agent, (res.body as { user: { id: string } }).user.id);
+}
 
+/** Like createTestUser, but through "Probar la demo": an anonymous (demo) account, still empty. */
+export async function createDemoUser() {
+  const agent = request.agent(app);
+  const res = await agent.post("/api/auth/sign-in/anonymous").set("Origin", ORIGIN);
+  expect(res.status, JSON.stringify(res.body)).toBe(200);
+  return clientFor(agent, (res.body as { user: { id: string } }).user.id);
+}
+
+function clientFor(agent: ReturnType<typeof request.agent>, id: string) {
+  createdUserIds.push(id);
   return {
     id,
     get: (path: string) => agent.get(`/api${path}`).set("Origin", ORIGIN),

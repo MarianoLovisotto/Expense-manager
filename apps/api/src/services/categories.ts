@@ -5,7 +5,7 @@ import { getPgError, PG_ERROR } from "../db/errors.js";
 import { categories, categoryRules, expenses } from "../db/schema/index.js";
 import { HttpError } from "../middleware/errors.js";
 
-const DEFAULT_CATEGORIES: { name: string; isFallback?: boolean }[] = [
+export const DEFAULT_CATEGORIES: { name: string; isFallback?: boolean }[] = [
   { name: "Comida" },
   { name: "Transporte" },
   { name: "Servicios" },

@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { NavLink, Outlet, useNavigate } from "react-router";
 import { authClient } from "../lib/authClient";
 import { Button } from "./Button";
+import { DemoNotice } from "./DemoNotice";
 import { ChartIcon, HomeIcon, SummaryIcon, TagIcon } from "./NavIcons";
 
 const NAV_LINKS = [
@@ -18,21 +19,37 @@ const NAV_LINKS = [
 export function AppLayout() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const { data: session, refetch: refetchSession } = authClient.useSession();
+  const isDemo = session?.user.isAnonymous === true;
 
-  async function handleSignOut() {
-    await authClient.signOut();
+  async function leave(to: "/login" | "/register") {
+    if (isDemo) {
+      // A demo account has no password: once the visitor leaves, nobody can get back in. It's
+      // deleted right away (with its data and sessions) instead of waiting for the cleanup,
+      // which also frees a place under the cap of active demos.
+      const { error } = await authClient.deleteAnonymousUser();
+      if (error) await authClient.signOut();
+    } else {
+      await authClient.signOut();
+    }
+    // Wait until useSession knows the user is gone. Signing out only starts a session refetch
+    // in the background: navigating before it lands lets GuestRoute see the old session,
+    // bounce to the home page and fire its queries, which fail with 401.
+    await refetchSession();
     // Drop every cached query: if another user signs in on this tab, they must not see
     // the previous user's data, even for a moment.
     queryClient.clear();
-    navigate("/login", { replace: true });
+    navigate(to, { replace: true });
   }
 
   return (
     <div className="min-h-screen">
       <header className="border-b border-slate-200 bg-white">
-        <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
+        <div className="relative mx-auto flex max-w-5xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
           <div className="flex items-center gap-6">
-            <span className="font-semibold text-emerald-700">Expense Manager</span>
+            <span className="font-semibold whitespace-nowrap text-emerald-700">
+              Expense Manager
+            </span>
             <nav aria-label="Principal" className="hidden gap-1 md:flex">
               {NAV_LINKS.map(({ to, label }) => (
                 <NavLink
@@ -52,7 +69,18 @@ export function AppLayout() {
               ))}
             </nav>
           </div>
-          <Button onClick={handleSignOut}>Cerrar sesión</Button>
+          <div className="flex items-center gap-3">
+            {isDemo && <DemoNotice onCreateAccount={() => leave("/register")} />}
+            {isDemo ? (
+              // On phones the header has room for "Salir" only; the label keeps the full name.
+              <Button onClick={() => leave("/login")} aria-label="Salir de la demo">
+                <span className="md:hidden">Salir</span>
+                <span className="hidden md:inline">Salir de la demo</span>
+              </Button>
+            ) : (
+              <Button onClick={() => leave("/login")}>Cerrar sesión</Button>
+            )}
+          </div>
         </div>
       </header>
       {/* On phones, the bottom padding keeps the last content above the tab bar. */}
