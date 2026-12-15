@@ -21,7 +21,7 @@ export function FormField({ label, error, hideLabel, ...inputProps }: FormFieldP
         id={id}
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? errorId : undefined}
-        className="rounded-lg border border-slate-300 px-3 py-2 text-slate-900 outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/20 aria-invalid:border-red-500"
+        className="rounded-lg border border-slate-300 px-3 py-2 text-slate-900 outline-none read-only:bg-slate-100 read-only:text-slate-500 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/20 aria-invalid:border-red-500"
         {...inputProps}
       />
       {error && (

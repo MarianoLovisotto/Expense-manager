@@ -6,6 +6,7 @@ import { ProtectedRoute } from "./components/ProtectedRoute";
 import { CategoriesPage } from "./pages/CategoriesPage";
 import { HomePage } from "./pages/HomePage";
 import { LoginPage } from "./pages/LoginPage";
+import { RecurringPage } from "./pages/RecurringPage";
 import { RegisterPage } from "./pages/RegisterPage";
 
 // Loaded on demand: Recharts (~100 kB gzip) is only downloaded when the user opens these pages.
@@ -24,6 +25,7 @@ export function App() {
           <Route path="/" element={<HomePage />} />
           <Route path="/statistics" element={<StatisticsPage />} />
           <Route path="/summaries" element={<SummariesPage />} />
+          <Route path="/recurring" element={<RecurringPage />} />
           <Route path="/categories" element={<CategoriesPage />} />
         </Route>
       </Route>
