@@ -15,6 +15,13 @@
       "when": 1797021885789,
       "tag": "0001_categories_case_insensitive_and_fallback",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797284027228,
+      "tag": "0002_demo_accounts",
+      "breakpoints": true
     }
   ]
 }
