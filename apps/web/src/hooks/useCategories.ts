@@ -2,6 +2,7 @@ import type { CategoryInput } from "@expense-manager/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createCategory, deleteCategory, fetchCategories, renameCategory } from "../api/categories";
 import { invalidateExpenseData } from "./useExpenses";
+import { invalidateRecurringData } from "./useRecurring";
 import { statsKeys } from "./useStats";
 
 // Single source for the query key, so reads and invalidations can't get out of sync.
@@ -39,11 +40,13 @@ export function useDeleteCategory() {
   return useMutation({
     mutationFn: ({ id, moveTo }: { id: string; moveTo?: string | undefined }) =>
       deleteCategory(id, moveTo),
-    // With moveTo, the expenses and rules of the deleted category now point to another one.
+    // With moveTo, the expenses, category rules and recurring rules of the deleted category now
+    // point to another one.
     onSuccess: () =>
       Promise.all([
         queryClient.invalidateQueries({ queryKey: categoryKeys.all }),
         invalidateExpenseData(queryClient),
+        invalidateRecurringData(queryClient),
       ]),
   });
 }

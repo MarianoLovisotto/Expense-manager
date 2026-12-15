@@ -18,7 +18,10 @@ type DeleteCategoryDialogProps = {
   onClose: () => void;
 };
 
-type Step = { kind: "confirm" } | { kind: "move"; expenseCount: number };
+type Step =
+  { kind: "confirm" } | { kind: "move"; expenseCount: number; recurringRuleCount: number };
+
+const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
 
 /**
  * Two-step deletion. First it tries a plain DELETE; the front end doesn't know whether the
@@ -60,7 +63,11 @@ export function DeleteCategoryDialog({ category, categories, onClose }: DeleteCa
     } catch (err) {
       if (isApiError(err, "CATEGORY_HAS_EXPENSES")) {
         const details = categoryHasExpensesDetailsSchema.safeParse(err.details);
-        setStep({ kind: "move", expenseCount: details.success ? details.data.expenseCount : 0 });
+        setStep({
+          kind: "move",
+          expenseCount: details.success ? details.data.expenseCount : 0,
+          recurringRuleCount: details.success ? details.data.recurringRuleCount : 0,
+        });
         return;
       }
       setError(apiErrorMessage(err));
@@ -130,11 +137,8 @@ export function DeleteCategoryDialog({ category, categories, onClose }: DeleteCa
       ) : (
         <form onSubmit={handleMove} noValidate className="mt-4 flex flex-col gap-4">
           <p className="text-sm text-slate-600">
-            Esta categoría tiene{" "}
-            <strong>
-              {step.expenseCount} {step.expenseCount === 1 ? "gasto" : "gastos"}
-            </strong>
-            . Elegí a qué categoría moverlos antes de eliminarla.
+            Esta categoría tiene <MoveSummary step={step} />. Elegí a qué categoría moverlos antes
+            de eliminarla.
           </p>
           <FormError message={error} />
           <TargetSelect value={target} onChange={setTarget} targets={targets} />
@@ -176,7 +180,7 @@ function TargetSelect({ value, onChange, targets }: TargetSelectProps) {
   return (
     <div className="flex flex-col gap-1">
       <label htmlFor={id} className="text-sm font-medium text-slate-700">
-        Mover los gastos a
+        Mover a
       </label>
       <select
         id={id}
@@ -192,5 +196,26 @@ function TargetSelect({ value, onChange, targets }: TargetSelectProps) {
         <option value={NEW_CATEGORY}>+ Crear categoría nueva</option>
       </select>
     </div>
+  );
+}
+
+/** "3 gastos", "1 gasto recurrente" or "3 gastos y 1 gasto recurrente". */
+function MoveSummary({ step }: { step: Extract<Step, { kind: "move" }> }) {
+  const parts = [
+    step.expenseCount > 0 && plural(step.expenseCount, "gasto", "gastos"),
+    step.recurringRuleCount > 0 &&
+      plural(step.recurringRuleCount, "gasto recurrente", "gastos recurrentes"),
+  ].filter((part) => part !== false);
+  // Neither (e.g. a rule was deleted meanwhile): still ask where to move whatever is left.
+  if (parts.length === 0) return <strong>gastos</strong>;
+  return (
+    <>
+      {parts.map((part, i) => (
+        <span key={part}>
+          {i > 0 && " y "}
+          <strong>{part}</strong>
+        </span>
+      ))}
+    </>
   );
 }
