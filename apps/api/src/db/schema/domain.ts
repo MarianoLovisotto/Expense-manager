@@ -5,6 +5,7 @@ import {
   date,
   foreignKey,
   index,
+  integer,
   numeric,
   pgTable,
   primaryKey,
@@ -83,6 +84,82 @@ export const expenses = pgTable(
     }).onDelete("restrict"),
     index("expenses_user_id_date_idx").on(t.userId, t.date),
     index("expenses_category_id_idx").on(t.categoryId),
+  ],
+);
+
+/**
+ * A recurring expense ("rent, on the 10th of every month"). It generates scheduled dates; each
+ * date that has arrived and that the user hasn't resolved yet is a pending item. Pending items
+ * aren't stored: they're computed when queried. See docs/plan-v2.md, section 10.
+ */
+export const recurringRules = pgTable(
+  "recurring_rules",
+  {
+    id: uuidV7PrimaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    description: text("description").notNull(),
+    // Estimated amount: the one a pending item is confirmed with unless the user corrects it.
+    amount: numeric("amount", { precision: 12, scale: 2 }).notNull(),
+    categoryId: uuid("category_id").notNull(),
+    // 'weekly' (day = ISO weekday, 1 = Monday ... 7 = Sunday) or 'monthly' (day of the month;
+    // in a shorter month it falls on the last day). Text with a check, not a Postgres enum:
+    // adding a value later is a plain migration.
+    frequency: text("frequency", { enum: ["weekly", "monthly"] }).notNull(),
+    day: integer("day").notNull(),
+    startDate: date("start_date", { mode: "string" }).notNull(),
+    // Set when a schedule change replaces this rule: it stops generating dates after it, but
+    // its pending items up to that date still show up (those expenses really happened).
+    endDate: date("end_date", { mode: "string" }),
+    // Set when the user deletes a rule that has confirmed expenses: hidden, no more pending
+    // items, and its history stays linked to those expenses (for the variable average).
+    archivedAt: timestamp("archived_at", { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    check("recurring_rules_amount_positive", sql`${t.amount} > 0`),
+    check(
+      "recurring_rules_schedule_valid",
+      sql`(${t.frequency} = 'weekly' and ${t.day} between 1 and 7)
+        or (${t.frequency} = 'monthly' and ${t.day} between 1 and 31)`,
+    ),
+    // Same isolation as expenses: a rule can only use a category of the same user. RESTRICT,
+    // so deleting a category goes through the same "move it first" flow as its expenses.
+    foreignKey({
+      name: "recurring_rules_category_fk",
+      columns: [t.categoryId, t.userId],
+      foreignColumns: [categories.id, categories.userId],
+    }).onDelete("restrict"),
+    index("recurring_rules_user_id_idx").on(t.userId),
+    index("recurring_rules_category_id_idx").on(t.categoryId),
+  ],
+);
+
+/**
+ * The dates of a rule that the user already resolved: confirmed (an expense was created) or
+ * dismissed. Dismissals are stored too, or the pending item would come back on every query.
+ */
+export const recurringOccurrences = pgTable(
+  "recurring_occurrences",
+  {
+    ruleId: uuid("rule_id")
+      .notNull()
+      .references(() => recurringRules.id, { onDelete: "cascade" }),
+    // The scheduled date, even if the confirmed expense is later moved to another day.
+    date: date("date", { mode: "string" }).notNull(),
+    status: text("status", { enum: ["confirmed", "dismissed"] }).notNull(),
+    // SET NULL: if the user deletes the expense, the date stays resolved and doesn't reappear.
+    expenseId: uuid("expense_id").references(() => expenses.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    // One resolution per rule and date: two quick clicks on "Confirmar" can't create two rents.
+    primaryKey({ name: "recurring_occurrences_pk", columns: [t.ruleId, t.date] }),
+    check("recurring_occurrences_status_valid", sql`${t.status} in ('confirmed', 'dismissed')`),
+    // Postgres doesn't index foreign keys: without this, deleting any expense would scan the
+    // whole table to apply the SET NULL.
+    index("recurring_occurrences_expense_id_idx").on(t.expenseId),
   ],
 );
 

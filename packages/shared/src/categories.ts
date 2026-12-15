@@ -22,8 +22,12 @@ export const categorySchema = z.object({
   isFallback: z.boolean(),
 });
 
-// `details` of the 409 CATEGORY_HAS_EXPENSES error.
-export const categoryHasExpensesDetailsSchema = z.object({ expenseCount: z.number().int() });
+// `details` of the 409 CATEGORY_HAS_EXPENSES error: what has to be moved before deleting.
+export const categoryHasExpensesDetailsSchema = z.object({
+  expenseCount: z.number().int(),
+  // Visible recurring rules that use the category (hidden ones never block a deletion).
+  recurringRuleCount: z.number().int().default(0),
+});
 
 export type CategoryInput = z.infer<typeof categoryInputSchema>;
 export type Category = z.infer<typeof categorySchema>;

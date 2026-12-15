@@ -1,7 +1,7 @@
 # Expense Manager v2 — Plan de migración
 
 > Documento de contexto y decisiones de arquitectura para la v2.
-> Última actualización: 14/12/2026.
+> Última actualización: 15/12/2026.
 
 ## 1. Contexto
 
@@ -306,7 +306,9 @@ GET    /api/stats/compare?a=YYYY-MM&b=YYYY-MM # comparación por categoría
 
 - [ ] Login con Google.
 - [x] Usuario demo con acceso en un clic (PR `feat/demo-user`): una cuenta por visitante, con datos de ejemplo alrededor del "hoy" del cliente, que se borra a las 24 h sin procesos programados. Ver sección 10, "Usuario demo".
-- [ ] **Gastos recurrentes previstos** (por ejemplo, "pádel, $15.000, todos los viernes" o "alquiler, el 10 de cada mes"). Una regla de repetición (descripción, monto estimado, categoría, frecuencia semanal o mensual, fecha de inicio) genera **previstos**, que aparecen recién cuando llega su fecha, nunca antes. El usuario los confirma con un clic (pudiendo corregir el monto) o los descarta, y solo al confirmarlos pasan a ser gastos reales y cuentan en las estadísticas. Las fechas previstas se calculan al consultar el mes, sin procesos programados; cada confirmación guarda regla y fecha con un índice único para no duplicarse.
+- [ ] **Gastos recurrentes previstos** (por ejemplo, "pádel, $15.000, todos los viernes" o "alquiler, el 10 de cada mes"). Una regla de repetición (descripción, monto estimado, categoría, frecuencia semanal o mensual, fecha de inicio) genera **previstos**, que aparecen recién cuando llega su fecha, nunca antes. El usuario los confirma con un clic (pudiendo corregir el monto) o los descarta, y solo al confirmarlos pasan a ser gastos reales y cuentan en las estadísticas. Ver sección 10, "Gastos recurrentes".
+  - [x] PR `feat/recurring-api`: migración, esquemas en `shared`, CRUD de reglas, previstos pendientes, confirmar y descartar.
+  - [ ] PR `feat/recurring-ui`: página "Recurrentes" y bloque "Pendientes de confirmar" en la home.
 - [ ] **Promedio de gasto variable** (sin los recurrentes), una vez que existan los recurrentes: muestra el gasto de un día normal sin que el alquiler o los servicios inflen el promedio.
 - [ ] Tendencias de gasto y detección de gastos chicos frecuentes.
 - [ ] Colores dinámicos por categoría.
@@ -619,6 +621,32 @@ Las tablas propias (`categories`, `expenses`) usan `DEFAULT uuidv7()`, nativo de
 - **Front:** el botón está en el login. `GuestRoute` permite retener la redirección mientras se cargan los datos, porque al iniciar sesión `useSession` se actualiza y el visitante vería por un momento la cuenta vacía. Si la carga falla, se queda en el login con el error, y el reintento solo vuelve a cargar los datos, sin crear otra cuenta.
 - **Aviso arriba a la derecha:** en escritorio, "Cuenta demo · se borra en 24 h" y "Crear cuenta". En el celular el encabezado no tiene lugar, así que es una etiqueta "Demo" que abre el detalle (`<details>` nativo, accesible sin código extra).
 - **Tests:** en los tests del front, MSW arranca al cargar el setup y no en `beforeAll`, porque el cliente de Better Auth guarda el `fetch` global al crearse. Y en modo test Better Auth no chequea el origen, así que esa protección no se puede probar con Supertest.
+
+### Gastos recurrentes
+
+- **Regla y previstos:** una regla (descripción, monto estimado, categoría, frecuencia y día, fecha de inicio) genera fechas. Un **previsto** es una fecha de la regla que ya llegó (hasta el "hoy" del cliente) y que el usuario todavía no resolvió. Los previstos **no se guardan**: se calculan al consultar, sin procesos programados.
+- **Frecuencias: semanal y mensual.** Son las que se repiten lo bastante seguido como para que anotarlas cada vez moleste, que es el motivo de la feature. Las quincenales o bimestrales son poco comunes. Más adelante se puede sumar un intervalo personalizado ("cada N semanas o meses") con una columna `interval` (valor por defecto 1, sin tocar las reglas existentes). No se agrega ahora porque habría que validarla y testearla sin que nada la use.
+- **Día:** para las semanales, el día de la semana (1–7, como `isodow`), y la primera fecha es la primera que coincide desde el inicio. Para las mensuales, el día del mes (1–31); en un mes más corto pasa al último día, como en la demo.
+- **Modelo:**
+  - `recurring_rules`: `id`, `user_id`, `description`, `amount` (`numeric(12,2)`, obligatorio: es el valor con el que se confirma por defecto), `category_id` (clave foránea compuesta con `user_id`, como `expenses`), `frequency`, `day`, `start_date`, `end_date` (nulo mientras está vigente), `archived_at` y `created_at`.
+  - `recurring_occurrences`: lo que el usuario ya resolvió. `rule_id`, `date` (la fecha programada), `status` (`confirmed` o `dismissed`) y `expense_id` (`ON DELETE SET NULL`). Clave primaria `(rule_id, date)`: dos clics rápidos en "Confirmar" no pueden crear dos alquileres, la base lo rechaza.
+  - Previstos = fechas de la regla hasta hoy (y hasta `end_date`) menos las de `recurring_occurrences`.
+- **Pendientes: todos, desde el inicio de la regla.** Si el usuario no abre la app en dos meses, ve todo lo que se le acumuló: es plata que se gastó. La fecha de inicio puede estar en el pasado (sirve para cargar historia); el formulario sugiere hoy.
+- **Confirmar:** crea el gasto con la categoría de la regla y el monto estimado, que se puede corregir en ese momento. Desde ahí es un gasto común: la fecha, la categoría o cualquier otra cosa se cambian editándolo, sin tocar la regla. No guarda una regla de autocategorización, porque el usuario no eligió la categoría.
+- **Descartar** también se guarda: si no, el previsto volvería a aparecer en cada consulta. Si el usuario borra un gasto que vino de una regla, el previsto no reaparece (sigue resuelto).
+- **El gasto confirmado sigue vinculado a su regla** (por `recurring_occurrences`): el **promedio de gasto variable** lo necesita para excluirlo.
+- **Editar una regla:**
+  - Monto, descripción y categoría se editan en la misma regla y afectan solo a los pendientes. Los gastos confirmados no cambian.
+  - **Un cambio de calendario (frecuencia o día) rige desde hoy, nunca antes.** Si la regla tiene historia, la vieja recibe `end_date` = hoy y se crea una nueva que arranca mañana, en una transacción. Si se recalculara la misma regla con el día nuevo, las fechas viejas resueltas (10/1, 10/2…) no coincidirían con las nuevas (5/1, 5/2…) y aparecerían como pendientes alquileres ya pagados. El día del cambio queda en la regla vieja: si la nueva arrancara hoy, algo resuelto hoy con el calendario viejo podría volver a aparecer hoy con el nuevo. Los pendientes de la regla vieja hasta hoy siguen apareciendo: se gastaron de verdad.
+  - **Historia = cualquier fecha resuelta,** confirmada o descartada: un descarte del 10/1 también dejaría de coincidir con el día 5. Con historia, la fecha de inicio ya no se puede cambiar (`409 RECURRING_START_LOCKED`): es desde donde empieza la historia. Sin historia, todo se edita directamente.
+  - La API devuelve `hasHistory` en cada regla, para que el formulario sepa qué campos bloquear.
+- **Eliminar una regla:** con gastos confirmados se **archiva** (`archived_at`): deja de verse y de generar previstos, sus pendientes desaparecen y la historia queda intacta para el promedio variable. Sin gastos confirmados se borra de verdad, porque no hay historia que cuidar. Para el usuario es el mismo botón. Es el criterio de las categorías: nada queda huérfano.
+- **Borrar una categoría con reglas recurrentes:** la clave foránea es `RESTRICT`, como la de los gastos. Las reglas visibles bloquean el borrado (el `409 CATEGORY_HAS_EXPENSES` informa `recurringRuleCount` además de `expenseCount`) y `moveTo` las mueve junto con los gastos. Las ocultas (archivadas o reemplazadas) pasan solas a la comodín: el usuario no las ve, así que no pueden ser lo que le impide borrar.
+- **Fechas en SQL:** los previstos salen de `generate_series` día por día desde el inicio de cada regla, filtrados por una única condición "la regla cae este día" (`isodow` para las semanales; para las mensuales, el día del mes o el último si el mes es más corto). La misma condición valida confirmar y descartar, así que la lista y las validaciones no pueden contradecirse.
+- **Concurrencia:** confirmar, descartar, editar y borrar bloquean la fila de la regla (`FOR UPDATE`) dentro de una transacción. Dos confirmaciones simultáneas de la misma fecha dan un `201` y un `409 RECURRING_ALREADY_RESOLVED`, con un solo gasto creado (lo cubre un test).
+- **Endpoints:** `GET /api/recurring-rules`, `POST`, `PATCH /:id` y `DELETE /:id` para las reglas; `GET /pending?today=` para los previstos; `POST /:id/confirm` (`{ date, today, amount? }`) y `POST /:id/dismiss` (`{ date, today }`). Como siempre, el "hoy" lo manda el cliente.
+- **Dónde se ven:** un bloque "Pendientes de confirmar" arriba en la home (fecha, descripción, monto, Confirmar y Descartar) y una página propia, **"Recurrentes"**, para las reglas: en el celular la barra pasa a tener 5 pestañas.
+- **Dos PRs que se pueden mergear solos:** primero la migración y la API (ninguna pantalla la usa todavía, así que no rompe nada) y después la interfaz.
 
 ### Orden de la Etapa 1
 

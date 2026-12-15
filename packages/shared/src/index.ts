@@ -5,4 +5,5 @@ export * from "./dates.js";
 export * from "./demo.js";
 export * from "./expenses.js";
 export * from "./health.js";
+export * from "./recurring.js";
 export * from "./stats.js";

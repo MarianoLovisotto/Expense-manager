@@ -13,7 +13,7 @@ import { HttpError } from "../middleware/errors.js";
 import { ensureDefaultCategories } from "./categories.js";
 import { ruleUpsert } from "./categoryRules.js";
 
-const expenseColumns = {
+export const expenseColumns = {
   id: expenses.id,
   description: expenses.description,
   amount: expenses.amount,
