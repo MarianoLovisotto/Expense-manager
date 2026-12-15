@@ -5,6 +5,7 @@ import { auth } from "./auth/index.js";
 import { errorHandler, notFound } from "./middleware/errors.js";
 import { categoriesRouter } from "./routes/categories.js";
 import { categoryRulesRouter } from "./routes/categoryRules.js";
+import { demoRouter } from "./routes/demo.js";
 import { expensesRouter } from "./routes/expenses.js";
 import { statsRouter } from "./routes/stats.js";
 
@@ -29,6 +30,7 @@ export function createApp() {
 
   app.use("/api/categories", categoriesRouter);
   app.use("/api/category-rules", categoryRulesRouter);
+  app.use("/api/demo", demoRouter);
   app.use("/api/expenses", expensesRouter);
   app.use("/api/stats", statsRouter);
 
