@@ -1,9 +1,10 @@
 import type { CategoryHasExpensesDetails } from "@expense-manager/shared";
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, not, sql } from "drizzle-orm";
 import { db, txDb } from "../db/index.js";
 import { getPgError, PG_ERROR } from "../db/errors.js";
-import { categories, categoryRules, expenses } from "../db/schema/index.js";
+import { categories, categoryRules, expenses, recurringRules } from "../db/schema/index.js";
 import { HttpError } from "../middleware/errors.js";
+import { isVisibleRule } from "./recurring.js";
 
 export const DEFAULT_CATEGORIES: { name: string; isFallback?: boolean }[] = [
   { name: "Comida" },
@@ -97,9 +98,10 @@ export async function renameCategory(userId: string, id: string, name: string) {
 }
 
 /**
- * Deletes a category. Without `moveTo`, the database blocks it if the category has expenses
- * (ON DELETE RESTRICT) and we report how many. With `moveTo`, expenses and rules are moved to
- * that category and the original is deleted, all in one transaction.
+ * Deletes a category. Without `moveTo`, the database blocks it if the category has expenses or
+ * visible recurring rules (ON DELETE RESTRICT) and we report how many. With `moveTo`, expenses,
+ * category rules and recurring rules are moved to that category and the original is deleted,
+ * all in one transaction.
  */
 export async function deleteCategory(userId: string, id: string, moveTo?: string) {
   const [category] = await db
@@ -111,20 +113,34 @@ export async function deleteCategory(userId: string, id: string, moveTo?: string
     throw new HttpError(409, "CATEGORY_PROTECTED", "The fallback category cannot be deleted");
   }
 
+  const rulesOfCategory = and(eq(recurringRules.categoryId, id), eq(recurringRules.userId, userId));
+
   if (moveTo === undefined) {
     try {
-      await db.delete(categories).where(ownedBy(userId, id));
+      // Hidden recurring rules (archived, or replaced after a schedule change) still reference
+      // the category, and the user can't see them: they go to the fallback instead of blocking.
+      // One batch (one transaction): if the delete is blocked, the move is rolled back too.
+      await db.batch([
+        db
+          .update(recurringRules)
+          .set({
+            categoryId: sql`(select ${categories.id} from ${categories}
+              where ${categories.userId} = ${userId} and ${categories.isFallback})`,
+          })
+          .where(and(rulesOfCategory, not(isVisibleRule))),
+        db.delete(categories).where(ownedBy(userId, id)),
+      ]);
     } catch (error) {
       if (getPgError(error).code !== PG_ERROR.RESTRICT_VIOLATION) throw error;
-      const expenseCount = await db.$count(
-        expenses,
-        and(eq(expenses.categoryId, id), eq(expenses.userId, userId)),
-      );
+      const [expenseCount, recurringRuleCount] = await Promise.all([
+        db.$count(expenses, and(eq(expenses.categoryId, id), eq(expenses.userId, userId))),
+        db.$count(recurringRules, and(rulesOfCategory, isVisibleRule)),
+      ]);
       throw new HttpError(
         409,
         "CATEGORY_HAS_EXPENSES",
-        "The category has expenses; choose a category to move them to",
-        { expenseCount } satisfies CategoryHasExpensesDetails,
+        "The category has expenses or recurring rules; choose a category to move them to",
+        { expenseCount, recurringRuleCount } satisfies CategoryHasExpensesDetails,
       );
     }
     return;
@@ -150,6 +166,8 @@ export async function deleteCategory(userId: string, id: string, moveTo?: string
       .update(categoryRules)
       .set({ categoryId: moveTo })
       .where(and(eq(categoryRules.categoryId, id), eq(categoryRules.userId, userId)));
+    // Every recurring rule, hidden ones included: their history follows the expenses.
+    await tx.update(recurringRules).set({ categoryId: moveTo }).where(rulesOfCategory);
     await tx.delete(categories).where(ownedBy(userId, id));
   });
 }

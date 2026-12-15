@@ -7,6 +7,7 @@ import { categoriesRouter } from "./routes/categories.js";
 import { categoryRulesRouter } from "./routes/categoryRules.js";
 import { demoRouter } from "./routes/demo.js";
 import { expensesRouter } from "./routes/expenses.js";
+import { recurringRouter } from "./routes/recurring.js";
 import { statsRouter } from "./routes/stats.js";
 
 // The app is built here, separate from index.ts (the entrypoint), so tests can create it without
@@ -32,6 +33,7 @@ export function createApp() {
   app.use("/api/category-rules", categoryRulesRouter);
   app.use("/api/demo", demoRouter);
   app.use("/api/expenses", expensesRouter);
+  app.use("/api/recurring-rules", recurringRouter);
   app.use("/api/stats", statsRouter);
 
   app.use("/api", notFound);
