@@ -79,7 +79,7 @@ export function listRules(userId: string) {
     .select(ruleColumns)
     .from(recurringRules)
     .where(and(eq(recurringRules.userId, userId), isVisibleRule))
-    .orderBy(asc(recurringRules.id));
+    .orderBy(asc(recurringRules.description), asc(recurringRules.id));
 }
 
 export async function createRule(userId: string, input: RecurringRuleCreateInput) {
