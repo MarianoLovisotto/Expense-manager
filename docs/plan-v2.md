@@ -1,7 +1,7 @@
 # Expense Manager v2 — Plan de migración
 
 > Documento de contexto y decisiones de arquitectura para la v2.
-> Última actualización: 15/12/2026.
+> Última actualización: 21/12/2026.
 
 ## 1. Contexto
 
@@ -665,7 +665,23 @@ Las tablas propias (`categories`, `expenses`) usan `DEFAULT uuidv7()`, nativo de
 - **`Server-Timing`:** cada respuesta de la API trae el header con `total`, `auth` (validar la sesión), `db` (consultas por `neon-http`) y `pool` (tiempo con una conexión de `pg` tomada), cada uno con su cantidad. Las DevTools del navegador lo muestran en Network → Timing. Solo lleva duraciones, nunca consultas ni datos.
   - El tiempo del request viaja con `AsyncLocalStorage`, así los drivers lo registran sin recibir `req`. `db` envuelve el `fetch` del driver de Neon (`neonConfig.fetchFunction`); `pool` usa los eventos `acquire` y `release` del pool.
   - **Trampa del pool:** los eventos de una conexión TCP corren en el contexto del request que la abrió, no del que la usa. Registrar en `release` le atribuía el tiempo a un request viejo, así que el request se captura en `acquire`. Lo cubre un test.
-- **Primera lectura** (API local contra `dev`, o sea cada consulta cruza de Argentina a Virginia): validar la sesión hace 2 consultas en serie (unos 370 ms acá), más 1 de datos por endpoint (unos 190 ms). En producción la función está al lado de la base y cada consulta debería costar pocos milisegundos: hay que medirlo allá antes de optimizar. La candidata, si hiciera falta, es `session.cookieCache` de Better Auth (la sesión firmada en la cookie, sin consulta por request), con el costo de que una sesión borrada sigue valiendo hasta que vence el cache.
+- **Primera lectura** (API local contra `dev`, o sea cada consulta cruza de Argentina a Virginia): validar la sesión hace 2 consultas en serie (unos 370 ms acá), más 1 de datos por endpoint (unos 190 ms). Esos números exageraban la distancia, no el código: había que medir en producción antes de optimizar.
+- **Medición en producción** (21/12/2026, una cuenta demo creada y borrada al final, a través del rewrite del front, medianas de 5 rondas en caliente, en ms):
+
+  | Endpoint                   | Latencia de punta a punta | Tiempo en el servidor (`total`) | auth | db  | pool |
+  | -------------------------- | ------------------------- | ------------------------------- | ---- | --- | ---- |
+  | `/health`                  | 171                       | 0,2                             | –    | –   | –    |
+  | `/categories`              | 191                       | 10,7                            | 6,6  | 3,1 | 4,5  |
+  | `/expenses?month=`         | 194                       | 11,3                            | 6,8  | 3,4 | 4,5  |
+  | `/stats/monthly`           | 205                       | 15,0                            | 6,7  | 6,2 | 4,6  |
+  | `/stats/yearly`            | 190                       | 14,4                            | 6,8  | 6,2 | 4,5  |
+  | `/recurring-rules/pending` | 180                       | 12,2                            | 7,8  | 3,3 | 4,7  |
+  - **Latencia de punta a punta:** medida en el cliente, desde que sale el request hasta el último byte de la respuesta, con la conexión ya abierta (sin DNS ni TLS). **Tiempo en el servidor:** el `total` de `Server-Timing`. La diferencia es casi toda red.
+  - **El servidor tarda entre 11 y 15 ms**: más del 90% de la latencia es la distancia hasta Washington.
+  - **Validar la sesión cuesta unos 7 ms** con la función al lado de la base. **Decisión: no se activa `session.cookieCache`.** Ahorraría esos 7 ms de unos 190, a cambio de que una sesión borrada (por ejemplo, al salir de la demo) siga valiendo hasta que vence el cache.
+  - Las estadísticas, lo más pesado, tardan unos 6 ms en la base porque cada endpoint es un solo `db.batch`.
+
+- **Arranque en frío de Neon:** el primer request de la medición (crear la cuenta demo) tardó 1,36 s, 1,29 s de ellos en sus 3 consultas. Lo más probable es que la base estuviera dormida: Neon escala a cero tras 5 minutos sin uso y la primera consulta paga el arranque. Después todo volvió a milisegundos. Es el costo del plan gratis y solo lo paga el primer request después de un rato sin tráfico. No se confirmó comparando con la base despierta.
 
 ### Orden de la Etapa 1
 
