@@ -3,6 +3,7 @@ import { toNodeHandler } from "better-auth/node";
 import express from "express";
 import { auth } from "./auth/index.js";
 import { errorHandler, notFound } from "./middleware/errors.js";
+import { serverTiming } from "./middleware/serverTiming.js";
 import { categoriesRouter } from "./routes/categories.js";
 import { categoryRulesRouter } from "./routes/categoryRules.js";
 import { demoRouter } from "./routes/demo.js";
@@ -17,6 +18,9 @@ export function createApp() {
   const app = express();
   // Don't advertise the framework in every response (X-Powered-By: Express).
   app.disable("x-powered-by");
+
+  // First, so the total covers every other middleware, Better Auth included.
+  app.use(serverTiming);
 
   // Better Auth goes BEFORE express.json(): it needs to read the raw request body.
   // "{*any}" is Express 5 syntax for "any path under /api/auth".

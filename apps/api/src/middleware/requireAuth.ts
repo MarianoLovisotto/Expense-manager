@@ -2,11 +2,14 @@ import { fromNodeHeaders } from "better-auth/node";
 import type { Request, RequestHandler } from "express";
 import { auth } from "../auth/index.js";
 import { HttpError } from "./errors.js";
+import { timed } from "./serverTiming.js";
 
 // Validates the session against the database (the cookie only holds an opaque token) and
 // sets req.user. Responds 401 without a valid session.
 export const requireAuth: RequestHandler = async (req, _res, next) => {
-  const result = await auth.api.getSession({ headers: fromNodeHeaders(req.headers) });
+  const result = await timed("auth", () =>
+    auth.api.getSession({ headers: fromNodeHeaders(req.headers) }),
+  );
   // Check result?.user, not just result.
   if (!result?.user) throw new HttpError(401, "UNAUTHORIZED", "Authentication required");
   req.user = result.user;
