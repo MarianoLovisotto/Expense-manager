@@ -330,6 +330,7 @@ GET    /api/stats/compare?a=YYYY-MM&b=YYYY-MM # comparación por categoría
 
 - Manejo de moneda.
 - Librería de i18n (Etapa 7).
+- **Identidad visual** (después de la Etapa 7 o durante ella): logo, frase, colores insignia y un rediseño de la interfaz, más profesional y propio. El diseño actual es provisional. El logo definitivo también va a la pantalla de consentimiento de Google (Google Cloud), que hasta entonces se publica sin logo: cada cambio de logo repite la verificación de marca.
 
 ## 10. Decisiones tomadas
 
@@ -656,6 +657,15 @@ Las tablas propias (`categories`, `expenses`) usan `DEFAULT uuidv7()`, nativo de
   - **Las reglas se ordenan por descripción:** al cambiar el día de una regla con historia nace una regla nueva (con otro `id`), y ordenar por `id` la movía al final de la lista.
   - **Borrar una categoría:** el modal dice qué tiene ("3 gastos y 1 gasto recurrente") y mueve todo junto.
   - **Encabezado:** con la quinta pestaña, el aviso de la demo pasa a ser la etiqueta "Demo" también en escritorio (en 1280 px el texto completo partía en dos líneas los botones del encabezado).
+
+### Tiempos de respuesta
+
+- **Regiones:** la función de la API corre en `iad1` (Washington, la región por defecto de Vercel) y la base de Neon en `us-east-1` (Virginia). Están juntas, así que cada consulta hace un viaje corto y solo la respuesta cruza el continente. El request entra a Vercel por `gru1` (São Paulo). Se lee en el header `x-vercel-id` (`gru1::iad1::…`).
+- **Piso medido desde Argentina** (`/api/health`, que no toca la base, 20 requests en caliente): unos 176 ms a la API directa y 194 ms a través del rewrite del front, con la conexión ya abierta. Casi todo es la distancia hasta Washington. Bajarlo exigiría mover la función a `gru1` y la base a `sa-east-1` juntas, y Neon no cambia la región de un proyecto: habría que crear otro y migrar. Para una app con servicios gratuitos no vale la pena.
+- **`Server-Timing`:** cada respuesta de la API trae el header con `total`, `auth` (validar la sesión), `db` (consultas por `neon-http`) y `pool` (tiempo con una conexión de `pg` tomada), cada uno con su cantidad. Las DevTools del navegador lo muestran en Network → Timing. Solo lleva duraciones, nunca consultas ni datos.
+  - El tiempo del request viaja con `AsyncLocalStorage`, así los drivers lo registran sin recibir `req`. `db` envuelve el `fetch` del driver de Neon (`neonConfig.fetchFunction`); `pool` usa los eventos `acquire` y `release` del pool.
+  - **Trampa del pool:** los eventos de una conexión TCP corren en el contexto del request que la abrió, no del que la usa. Registrar en `release` le atribuía el tiempo a un request viejo, así que el request se captura en `acquire`. Lo cubre un test.
+- **Primera lectura** (API local contra `dev`, o sea cada consulta cruza de Argentina a Virginia): validar la sesión hace 2 consultas en serie (unos 370 ms acá), más 1 de datos por endpoint (unos 190 ms). En producción la función está al lado de la base y cada consulta debería costar pocos milisegundos: hay que medirlo allá antes de optimizar. La candidata, si hiciera falta, es `session.cookieCache` de Better Auth (la sesión firmada en la cookie, sin consulta por request), con el costo de que una sesión borrada sigue valiendo hasta que vence el cache.
 
 ### Orden de la Etapa 1
 
